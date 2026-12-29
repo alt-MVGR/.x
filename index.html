@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal | Sign In</title>
+    <script>
+        const _origWarn = console.warn;
+        console.warn = (...args) => {
+            if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
+            _origWarn.apply(console, args);
+        };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet"></noscript>
+    <style> /* fonts loaded non-blocking */
+        
+        :root {
+            --accent-1: #10b981;
+            --accent-2: #0d9488;
+            --accent-soft: rgba(16, 185, 129, 0.12);
+            --accent-ring: rgba(16, 185, 129, 0.22);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(at 0% 0%, var(--accent-soft) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, var(--accent-soft) 0px, transparent 50%);
+            overflow: hidden;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 20px 60px -15px var(--accent-ring);
+        }
+
+        /* Floating Sparkles Animation */
+        .sparkle {
+            position: absolute;
+            background: var(--accent-1);
+            border-radius: 50%;
+            opacity: 0;
+            animation: float-sparkle 6s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes float-sparkle {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            50% { opacity: 0.7; transform: translateY(-50px) scale(1); }
+            100% { transform: translateY(-100px) scale(0); opacity: 0; }
+        }
+
+        .portal-gradient-text {
+            background: linear-gradient(135deg, var(--accent-2) 0%, var(--accent-1) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .portal-accent-btn {
+            background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+            box-shadow: 0 10px 25px -8px var(--accent-ring);
+        }
+
+        .portal-icon-box {
+            background: var(--accent-soft);
+            border: 1px solid var(--accent-ring);
+            color: var(--accent-2);
+        }
+
+        .input-glass {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(15, 23, 42, 0.12);
+            transition: all 0.25s;
+        }
+        .input-glass:focus {
+            background: rgba(255, 255, 255, 0.95);
+            border-color: var(--accent-1);
+            box-shadow: 0 0 0 4px var(--accent-soft);
+        }
+
+        /* Splash loader styles */
+        #splash { display:flex; align-items:center; justify-content:center; position:fixed; inset:0; z-index:2000; background:linear-gradient(180deg, rgba(2,6,23,0.85), rgba(2,6,23,0.95)); backdrop-filter: blur(6px); }
+        #splash .splash-box{ text-align:center; color:white; width:360px; max-width:92%; }
+        #splash .splash-title{ font-family:Oswald,Syncopate;font-weight:700;letter-spacing:.18em;font-size:20px;margin-bottom:12px; }
+        #splash .splash-dot{ width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,0.06);display:inline-flex;align-items:center;justify-content:center;margin:10px auto 18px }
+        #splash .splash-dot .dot{ width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg,#6be7e4,#8b5cf6);animation:dot 1s infinite alternate; }
+        #splash .splash-percent{ font-size:28px;font-weight:700;margin-top:6px; letter-spacing:0.02em }
+        #splash .splash-message{ font-size:13px; opacity:0.86; margin-top:6px }
+        #splash .splash-bar{ width:100%; height:8px; border-radius:999px; background:rgba(255,255,255,0.06); margin-top:12px; overflow:hidden }
+        #splash .splash-bar > i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#6be7e4,#8b5cf6); transition:width .4s cubic-bezier(.2,.9,.2,1) }
+
+        @media (max-width:420px){ #splash .splash-percent{ font-size:22px } }
+        
+    </style>
+</head>
+<body class="h-screen w-full flex items-center justify-center relative">
+
+    <!-- Sparkle Container -->
+    <div id="sparkles" class="absolute inset-0 z-0"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="fixed inset-0 z-50 flex items-center justify-center bg-white/85 backdrop-blur-sm transition-opacity duration-500">
+        <div class="relative">
+            <div class="w-14 h-14 border-4 border-slate-200 rounded-full animate-spin" style="border-top-color: var(--accent-1);"></div>
+        </div>
+    </div>
+
+    <!-- Login Card -->
+    <div class="glass-panel w-full max-w-md p-10 rounded-3xl relative z-10 mx-4">
+        <div class="text-center mb-8">
+            <div id="portal-badge-icon" class="portal-icon-box inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6">
+                <i data-lucide="layers" class="w-8 h-8"></i>
+            </div>
+            <h1 id="portal-title" class="text-3xl font-bold text-slate-800 tracking-tight">Portal <span class="portal-gradient-text">Hub</span></h1>
+            <p id="portal-subtitle" class="text-slate-500 text-sm mt-2 font-medium">Workspace Access</p>
+        </div>
+
+        <form id="auth-form" class="space-y-5">
+            <div id="error-msg" class="hidden p-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-sm text-center font-medium"></div>
+
+            <div class="group">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Identity</label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i data-lucide="user" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+                    <input type="email" id="email" required class="input-glass w-full pl-11 pr-4 py-3 rounded-xl outline-none text-slate-700 placeholder-slate-400 font-medium" placeholder="username@domain.com">
+                </div>
+            </div>
+
+            <div class="group">
+                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5 ml-1">Passkey</label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <i data-lucide="key" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+                    <input type="password" id="password" required class="input-glass w-full pl-11 pr-4 py-3 rounded-xl outline-none text-slate-700 placeholder-slate-400 font-medium" placeholder="••••••••">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2">
+                <p class="text-sm text-slate-500">Existing users only. Contact an administrator to obtain access.</p>
+            </div>
+
+            <button type="submit" class="portal-accent-btn w-full text-white font-bold py-3.5 rounded-xl transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2">
+                <span>Sign In</span>
+                <i data-lucide="arrow-right" class="w-5 h-5"></i>
+            </button>
+        </form>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // Salted SHA-256 passkey hasher (Web Crypto + pure-JS fallback for HTTP/file://)
+        function _sha256Fallback(bytes) {
+            const K = [
+                0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+            ];
+            let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+            const len = bytes.length;
+            const bitLen = len * 8;
+            const paddedLen = Math.ceil((len + 9) / 64) * 64;
+            const buf = new Uint8Array(paddedLen);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const view = new DataView(buf.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+            const w = new Uint32Array(64);
+            const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+            for (let i = 0; i < paddedLen; i += 64) {
+                for (let t = 0; t < 16; t++) w[t] = view.getUint32(i + t * 4, false);
+                for (let t = 16; t < 64; t++) {
+                    const s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15] >>> 3);
+                    const s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2] >>> 10);
+                    w[t] = (w[t-16] + s0 + w[t-7] + s1) >>> 0;
+                }
+                let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+                for (let t = 0; t < 64; t++) {
+                    const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+                    const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h=g; g=f; f=e; e=(d + temp1) >>> 0; d=c; c=b; b=a; a=(temp1 + temp2) >>> 0;
+                }
+                h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+                h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+            }
+            return [h0,h1,h2,h3,h4,h5,h6,h7].map(v => v.toString(16).padStart(8,'0')).join('');
+        }
+
+        async function hashPasskey(uid, passkey) {
+            const bytes = new TextEncoder().encode(`${uid}:${passkey}`);
+            if (window.crypto && window.crypto.subtle) {
+                const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            return _sha256Fallback(bytes);
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMdcIYi91aWXI9cHz3fFW78rJ8JHV-j9w",
+            authDomain: "alt-mvgr.firebaseapp.com",
+            projectId: "alt-mvgr",
+            storageBucket: "alt-mvgr.firebasestorage.app",
+            messagingSenderId: "163312491278",
+            appId: "1:163312491278:web:26d37f4133224e7082955f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- Neutral Portal Palette & Title Randomizer ---
+        (function applyPortalTheme() {
+            const palettes = [
+                { a1: '#10b981', a2: '#0d9488', soft: 'rgba(16,185,129,0.12)', ring: 'rgba(16,185,129,0.25)' },
+                { a1: '#6366f1', a2: '#7c3aed', soft: 'rgba(99,102,241,0.12)', ring: 'rgba(99,102,241,0.25)' },
+                { a1: '#f43f5e', a2: '#ea580c', soft: 'rgba(244,63,94,0.12)',  ring: 'rgba(244,63,94,0.25)' },
+                { a1: '#0ea5e9', a2: '#2563eb', soft: 'rgba(14,165,233,0.12)', ring: 'rgba(14,165,233,0.25)' },
+                { a1: '#f59e0b', a2: '#d97706', soft: 'rgba(245,158,11,0.12)', ring: 'rgba(245,158,11,0.25)' },
+                { a1: '#06b6d4', a2: '#334155', soft: 'rgba(6,182,212,0.12)',  ring: 'rgba(6,182,212,0.24)' }
+            ];
+            const titles = [
+                { a: 'Addon', b: 'Workspace', sub: 'Browser Utility Portal' },
+                { a: 'Browser Tools', b: 'Hub', sub: 'Extension Library Access' },
+                { a: 'Extension', b: 'Studio', sub: 'Client Package Workspace' },
+                { a: 'Utility', b: 'Portal', sub: 'Sign in to continue' },
+                { a: 'Web Addons', b: 'Cloud', sub: 'Personal Tooling Suite' }
+            ];
+            const r = new Uint32Array(2);
+            crypto.getRandomValues(r);
+            const p = palettes[r[0] % palettes.length];
+            const t = titles[r[1] % titles.length];
+            const root = document.documentElement;
+            root.style.setProperty('--accent-1', p.a1);
+            root.style.setProperty('--accent-2', p.a2);
+            root.style.setProperty('--accent-soft', p.soft);
+            root.style.setProperty('--accent-ring', p.ring);
+            document.title = `${t.a} ${t.b} — Sign In`;
+            document.getElementById('portal-title').innerHTML = `${t.a} <span class="portal-gradient-text">${t.b}</span>`;
+            document.getElementById('portal-subtitle').textContent = t.sub;
+        })();
+
+        // --- Sparkle Effect ---
+        function createSparkles() {
+            const container = document.getElementById('sparkles');
+            for(let i=0; i<30; i++) {
+                const s = document.createElement('div');
+                s.className = 'sparkle';
+                s.style.left = Math.random() * 100 + '%';
+                s.style.top = Math.random() * 100 + '%';
+                s.style.width = Math.random() * 4 + 2 + 'px';
+                s.style.height = s.style.width;
+                s.style.animationDelay = Math.random() * 5 + 's';
+                s.style.animationDuration = Math.random() * 5 + 5 + 's';
+                container.appendChild(s);
+            }
+        }
+        createSparkles();
+
+        // --- Auth Logic ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                try {
+                    const docSnap = await getDoc(doc(db, "users", user.uid));
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        if (data.isBlocked) {
+                            await signOut(auth);
+                            showError("Access Revoked by Administrator");
+                            toggleLoading(false);
+                            return;
+                        }
+                        if (data.role === 'admin') {
+                            window.location.href = 'admin.html';
+                            return;
+                        }
+                        if (data.passkeyHash) {
+                            try {
+                                const raw = localStorage.getItem('ns_operator_session');
+                                const sess = raw ? JSON.parse(raw) : null;
+                                if (sess && sess.uid === user.uid && sess.passkeyHash === data.passkeyHash) {
+                                    window.location.href = 'dashboard.html';
+                                    return;
+                                }
+                            } catch {}
+                            await signOut(auth);
+                            toggleLoading(false);
+                            return;
+                        }
+                        window.location.href = 'dashboard.html';
+                    } else {
+                        await signOut(auth);
+                        showError('Account not registered. Contact administrator to obtain access.');
+                        toggleLoading(false);
+                        return;
+                    }
+                } catch (e) {
+                    showError("Connection Error: " + e.message);
+                    toggleLoading(false);
+                }
+            } else {
+                try {
+                    const raw = localStorage.getItem('ns_operator_session');
+                    if (raw) {
+                        const sess = JSON.parse(raw);
+                        if (sess && sess.uid && sess.passkeyHash) {
+                            const docSnap = await getDoc(doc(db, "users", sess.uid));
+                            if (docSnap.exists()) {
+                                const data = docSnap.data();
+                                if (!data.isBlocked && data.role !== 'admin' && data.passkeyHash && data.passkeyHash === sess.passkeyHash) {
+                                    window.location.href = 'dashboard.html';
+                                    return;
+                                }
+                            }
+                        }
+                        localStorage.removeItem('ns_operator_session');
+                    }
+                } catch {
+                    localStorage.removeItem('ns_operator_session');
+                }
+                toggleLoading(false);
+            }
+        });
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            sessionStorage.removeItem('ns_active_tpl_session');
+            toggleLoading(true);
+            const email = document.getElementById('email').value.trim();
+            const pass = document.getElementById('password').value;
+
+            try {
+                let qSnap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
+                if (qSnap.empty && email.toLowerCase() !== email) {
+                    qSnap = await getDocs(query(collection(db, "users"), where("email", "==", email.toLowerCase())));
+                }
+
+                if (!qSnap.empty) {
+                    const matchedDoc = qSnap.docs[0];
+                    const matchedUid = matchedDoc.id;
+                    const matchedData = matchedDoc.data();
+
+                    if (matchedData.role !== 'admin') {
+                        if (matchedData.isBlocked) {
+                            toggleLoading(false);
+                            showError('Access Revoked by Administrator');
+                            return;
+                        }
+                        if (matchedData.passkeyHash) {
+                            const candidateHash = await hashPasskey(matchedUid, pass);
+                            if (candidateHash === matchedData.passkeyHash) {
+                                if (auth.currentUser) {
+                                    await signOut(auth).catch(() => {});
+                                }
+                                sessionStorage.removeItem('ns_active_tpl_session');
+                                localStorage.setItem('ns_operator_session', JSON.stringify({
+                                    uid: matchedUid,
+                                    passkeyHash: candidateHash,
+                                    ts: Date.now()
+                                }));
+                                window.location.href = 'dashboard.html';
+                                return;
+                            } else {
+                                toggleLoading(false);
+                                showError('Incorrect passkey. Contact administrator for access.');
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                await signInWithEmailAndPassword(auth, email, pass);
+            } catch (error) {
+                toggleLoading(false);
+                if (error && error.code === 'auth/user-not-found') {
+                    showError('Account not registered. Contact administrator to obtain access.');
+                } else if (error && (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential')) {
+                    showError('Incorrect passkey. Try again or contact administrator.');
+                } else {
+                    showError(error.message.replace('Firebase:', '').trim());
+                }
+            }
+        });
+
+        function showError(msg) {
+            const el = document.getElementById('error-msg');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function toggleLoading(show) {
+            document.getElementById('loading').style.opacity = show ? '1' : '0';
+            document.getElementById('loading').style.pointerEvents = show ? 'auto' : 'none';
+        }
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extension Hub</title>
+    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2310b981'/%3E%3C/svg%3E">
+    <script>
+        const _origWarn = console.warn;
+        console.warn = (...args) => {
+            if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
+            _origWarn.apply(console, args);
+        };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .font-space { font-family: 'Space Grotesk', sans-serif; }
+        .font-fredoka { font-family: 'Fredoka', sans-serif; }
+        .font-serif-display { font-family: 'Playfair Display', Georgia, serif; }
+        .font-jakarta { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+        .blueprint-bg {
+            background-color: #f4f7fb;
+            background-image:
+                linear-gradient(to right, rgba(29, 78, 216, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(29, 78, 216, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        @keyframes eqPulse {
+            0%, 100% { transform: scaleY(0.25); }
+            50% { transform: scaleY(1); }
+        }
+        .eq-bar {
+            transform-origin: bottom;
+            animation: eqPulse var(--eq-dur, 0.9s) ease-in-out infinite;
+            animation-delay: var(--eq-delay, 0s);
+        }
+
+        .brutal-shadow { box-shadow: 4px 4px 0px #18181b; }
+        .brutal-shadow:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0px #18181b; }
+        .brutal-shadow-sm { box-shadow: 3px 3px 0px #18181b; }
+    </style>
+</head>
+<body class="min-h-screen transition-colors duration-300">
+
+    <!-- Minimal Neutral Loader (hides content until route guard + template mount) -->
+    <div id="page-loader" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 transition-opacity duration-300">
+        <div class="animate-spin rounded-full h-10 w-10 border-4 border-slate-800 border-t-slate-300"></div>
+    </div>
+
+    <!-- Dynamic Template Mount Point -->
+    <div id="app-root"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMdcIYi91aWXI9cHz3fFW78rJ8JHV-j9w",
+            authDomain: "alt-mvgr.firebaseapp.com",
+            projectId: "alt-mvgr",
+            storageBucket: "alt-mvgr.firebasestorage.app",
+            messagingSenderId: "163312491278",
+            appId: "1:163312491278:web:26d37f4133224e7082955f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const loader = document.getElementById('page-loader');
+        const appRoot = document.getElementById('app-root');
+
+        let activeOperatorUid = null;
+        let activeCleanup = null;
+
+        function makeSvgFavicon(bg, fg, shapeSvg) {
+            const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='${bg}'/>${shapeSvg.replace(/FG/g, fg)}</svg>`;
+            return 'data:image/svg+xml,' + encodeURIComponent(svg);
+        }
+
+        // ==================== 10 COMPLETE WEBSITE TEMPLATES ====================
+        const TEMPLATES = [
+            // ------------------------------------------------------------------
+            // 0. NetPulse — Real-Time Ping & Speed Monitor (Dark Tech Cyan/Blue)
+            // ------------------------------------------------------------------
+            {
+                title: 'NetPulse — Real-Time Ping & Speed Monitor',
+                favicon: makeSvgFavicon('#060b14', '#22d3ee', `<path d='M6 20 A10 10 0 0 1 26 20' fill='none' stroke='FG' stroke-width='3' stroke-linecap='round'/><line x1='16' y1='20' x2='22' y2='12' stroke='#38bdf8' stroke-width='2.5' stroke-linecap='round'/>`),
+                bodyClass: 'min-h-screen font-space text-slate-100',
+                bodyStyle: 'background: radial-gradient(circle at 80% 15%, rgba(34,211,238,0.16), transparent 36%), radial-gradient(circle at 15% 85%, rgba(59,130,246,0.14), transparent 38%), #060b14;',
+                render: () => `
+                    <header class="border-b border-cyan-500/15 bg-[#060b14]/80 backdrop-blur-md sticky top-0 z-40">
+                        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
+                                    <i data-lucide="gauge" class="w-4 h-4 text-cyan-300"></i>
+                                </div>
+                                <span class="js-download-btn js-download-label font-bold text-lg tracking-tight cursor-pointer select-none">Net<span class="text-cyan-400">Pulse</span></span>
+                                <span class="hidden sm:inline-block ml-2 text-[11px] font-mono-code px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/25">v3.2 Stable</span>
+                            </div>
+                            <button class="js-logout px-3.5 py-1.5 rounded-lg border border-slate-700 hover:border-cyan-400/50 text-xs font-medium text-slate-300 hover:text-white transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-6xl mx-auto px-6 py-14 space-y-12">
+                        <section class="grid lg:grid-cols-12 gap-8 items-center">
+                            <div class="lg:col-span-7 space-y-6">
+                                <span class="inline-flex items-center gap-2 text-xs font-mono-code text-cyan-300 bg-cyan-500/10 border border-cyan-400/20 px-3 py-1 rounded-full">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span> Lightweight Browser Telemetry
+                                </span>
+                                <h1 class="text-4xl md:text-5xl font-bold leading-tight tracking-tight">
+                                    Real-Time Ping &amp;<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-400">Bandwidth Diagnostics</span>
+                                </h1>
+                                <p class="text-slate-400 text-base max-w-xl leading-relaxed">
+                                    Monitor live latency, packet jitter, and throughput directly from your toolbar without slowing down your tabs.
+                                </p>
+                            </div>
+                            <div class="lg:col-span-5">
+                                <div class="rounded-2xl bg-slate-900/75 border border-cyan-500/20 p-6 backdrop-blur-xl shadow-2xl space-y-5">
+                                    <div class="flex justify-center">
+                                        <svg viewBox="0 0 220 130" class="w-56">
+                                            <path d="M25 110 A85 85 0 0 1 195 110" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="14" stroke-linecap="round"/>
+                                            <path id="np-arc" d="M25 110 A85 85 0 0 1 178 60" fill="none" stroke="url(#npGrad)" stroke-width="14" stroke-linecap="round"/>
+                                            <defs>
+                                                <linearGradient id="npGrad" x1="0" y1="0" x2="1" y2="0">
+                                                    <stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#3b82f6"/>
+                                                </linearGradient>
+                                            </defs>
+                                            <text id="np-speed" x="110" y="96" text-anchor="middle" fill="#f8fafc" font-size="30" font-weight="700" font-family="JetBrains Mono">86.4</text>
+                                            <text x="110" y="116" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="JetBrains Mono">Mbps Download</text>
+                                        </svg>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-3 text-center font-mono-code">
+                                        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                                            <div class="text-[10px] text-slate-400">PING</div>
+                                            <div id="np-ping" class="text-sm font-bold text-cyan-300 mt-0.5">12 ms</div>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                                            <div class="text-[10px] text-slate-400">JITTER</div>
+                                            <div id="np-jitter" class="text-sm font-bold text-blue-300 mt-0.5">1.8 ms</div>
+                                        </div>
+                                        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                                            <div class="text-[10px] text-slate-400">LOSS</div>
+                                            <div class="text-sm font-bold text-emerald-300 mt-0.5">0.0%</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
+                                <div class="text-xs font-mono-code text-cyan-400 mb-2">01 / EXTRACT</div>
+                                <h3 class="font-semibold text-white mb-1">Unzip Package</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Save and extract the downloaded archive into a local folder.</p>
+                            </div>
+                            <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
+                                <div class="text-xs font-mono-code text-cyan-400 mb-2">02 / EXTENSIONS</div>
+                                <h3 class="font-semibold text-white mb-2">Open Manager</h3>
+                                <button class="js-copy-ext w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-cyan-300 font-mono-code text-[11px] hover:border-cyan-400 transition">
+                                    <span>chrome://extensions</span><span class="js-copy-label text-slate-400">Copy</span>
+                                </button>
+                            </div>
+                            <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
+                                <div class="text-xs font-mono-code text-cyan-400 mb-2">03 / TOGGLE</div>
+                                <h3 class="font-semibold text-white mb-1">Developer Mode</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Switch Developer mode on in the upper-right corner.</p>
+                            </div>
+                            <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
+                                <div class="text-xs font-mono-code text-cyan-400 mb-2">04 / IMPORT</div>
+                                <h3 class="font-semibold text-white mb-1">Load Unpacked</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Click Load unpacked and pick the extracted folder.</p>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const id = setInterval(() => {
+                        const sp = document.getElementById('np-speed');
+                        const pg = document.getElementById('np-ping');
+                        const jt = document.getElementById('np-jitter');
+                        if (!sp) return;
+                        sp.textContent = (82 + Math.random() * 14).toFixed(1);
+                        pg.textContent = `${11 + Math.floor(Math.random() * 4)} ms`;
+                        jt.textContent = `${(1.1 + Math.random() * 1.4).toFixed(1)} ms`;
+                    }, 1600);
+                    return () => clearInterval(id);
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 1. CursorCraft — Custom Cursors & Pointers (Pastel Cream/Violet/Pink)
+            // ------------------------------------------------------------------
+            {
+                title: 'CursorCraft — Custom Cursors & Pointers',
+                favicon: makeSvgFavicon('#7c3aed', '#f9a8d4', `<path d='M9 6 L23 16 L16 17 L19 25 L16 26 L13 18 L9 22 Z' fill='FG'/>`),
+                bodyClass: 'min-h-screen font-jakarta text-[#1e1b4b]',
+                bodyStyle: 'background: radial-gradient(circle at 12% 10%, rgba(244,114,182,0.18), transparent 38%), radial-gradient(circle at 88% 80%, rgba(167,139,250,0.22), transparent 40%), #fff8f3;',
+                render: () => `
+                    <header class="pt-5 px-4 sticky top-0 z-40">
+                        <div class="max-w-5xl mx-auto rounded-full bg-white/85 backdrop-blur-md border border-violet-200 shadow-sm px-5 h-14 flex items-center justify-between">
+                            <div class="flex items-center gap-2 font-fredoka font-bold text-lg text-violet-700">
+                                <span class="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-pink-500 text-white flex items-center justify-center text-sm">✦</span>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">CursorCraft</span>
+                            </div>
+                            <button class="js-logout px-4 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-5xl mx-auto px-5 py-12 space-y-12">
+                        <section class="text-center space-y-5">
+                            <span class="inline-block px-4 py-1 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">200+ Handcrafted Pointer Packs</span>
+                            <h1 class="font-fredoka text-4xl md:text-6xl font-bold tracking-tight text-[#1e1b4b]">
+                                Give every click a <span class="text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-pink-500">little personality</span>
+                            </h1>
+                            <p class="text-slate-600 max-w-xl mx-auto text-sm md:text-base">
+                                Pick from playful vectors, minimal rings, and pixel packs that glide smoothly across every website you visit.
+                            </p>
+                        </section>
+
+                        <section id="cc-stage" class="rounded-3xl bg-white/80 border border-violet-100 p-6 shadow-sm space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-fredoka font-semibold text-base text-violet-900">Try a cursor style</span>
+                                <span id="cc-active-label" class="text-xs font-semibold px-3 py-1 rounded-full bg-violet-100 text-violet-700">Active: Neon Arrow</span>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                                ${[
+                                    { name: 'Neon Arrow', icon: '➤', cur: 'pointer', bg: 'from-violet-100 to-fuchsia-100' },
+                                    { name: 'Pixel Sword', icon: '⚔', cur: 'crosshair', bg: 'from-sky-100 to-indigo-100' },
+                                    { name: 'Cozy Paw', icon: '🐾', cur: 'grab', bg: 'from-amber-100 to-rose-100' },
+                                    { name: 'Minimal Ring', icon: '◎', cur: 'cell', bg: 'from-emerald-100 to-teal-100' },
+                                    { name: 'Retro Hand', icon: '☞', cur: 'help', bg: 'from-orange-100 to-yellow-100' },
+                                    { name: 'Sparkle Wand', icon: '✧', cur: 'alias', bg: 'from-pink-100 to-violet-100' }
+                                ].map((p, i) => `
+                                    <button data-cc-name="${p.name}" data-cc-cur="${p.cur}" class="cc-card p-4 rounded-2xl bg-gradient-to-br ${p.bg} border-2 ${i === 0 ? 'border-violet-500 scale-[1.02]' : 'border-transparent'} hover:border-violet-300 transition text-center space-y-1">
+                                        <div class="text-2xl">${p.icon}</div>
+                                        <div class="text-xs font-bold text-slate-800">${p.name}</div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </section>
+
+                        <section class="grid sm:grid-cols-2 gap-4">
+                            <div class="p-6 rounded-3xl bg-violet-50 border border-violet-100">
+                                <span class="font-fredoka text-sm font-bold text-violet-600">Step 1</span>
+                                <h3 class="font-fredoka text-lg font-bold mt-1">Extract the ZIP</h3>
+                                <p class="text-sm text-slate-600 mt-1">Unpack the downloaded file into a folder you'll keep handy.</p>
+                            </div>
+                            <div class="p-6 rounded-3xl bg-pink-50 border border-pink-100">
+                                <span class="font-fredoka text-sm font-bold text-pink-600">Step 2</span>
+                                <h3 class="font-fredoka text-lg font-bold mt-1">Open Extensions</h3>
+                                <button class="js-copy-ext mt-2 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-pink-200 text-pink-700 font-mono-code text-xs font-semibold hover:bg-pink-100 transition">
+                                    <span>chrome://extensions</span><span class="js-copy-label">Copy</span>
+                                </button>
+                            </div>
+                            <div class="p-6 rounded-3xl bg-amber-50 border border-amber-100">
+                                <span class="font-fredoka text-sm font-bold text-amber-600">Step 3</span>
+                                <h3 class="font-fredoka text-lg font-bold mt-1">Enable Developer Mode</h3>
+                                <p class="text-sm text-slate-600 mt-1">Flip the switch in the top-right corner of the extensions page.</p>
+                            </div>
+                            <div class="p-6 rounded-3xl bg-emerald-50 border border-emerald-100">
+                                <span class="font-fredoka text-sm font-bold text-emerald-600">Step 4</span>
+                                <h3 class="font-fredoka text-lg font-bold mt-1">Load Unpacked</h3>
+                                <p class="text-sm text-slate-600 mt-1">Choose your extracted folder and enjoy your custom pointers.</p>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const stage = document.getElementById('cc-stage');
+                    const label = document.getElementById('cc-active-label');
+                    document.querySelectorAll('.cc-card').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.cc-card').forEach(b => {
+                                b.classList.remove('border-violet-500', 'scale-[1.02]');
+                                b.classList.add('border-transparent');
+                            });
+                            btn.classList.remove('border-transparent');
+                            btn.classList.add('border-violet-500', 'scale-[1.02]');
+                            if (stage) stage.style.cursor = btn.dataset.ccCur;
+                            if (label) label.textContent = `Active: ${btn.dataset.ccName}`;
+                        });
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 2. PomodoroFlow — Mindful Study & Focus Timer (Warm Linen & Terracotta)
+            // ------------------------------------------------------------------
+            {
+                title: 'PomodoroFlow — Mindful Study & Focus Timer',
+                favicon: makeSvgFavicon('#c2410c', '#fef3c7', `<circle cx='16' cy='17' r='8' fill='none' stroke='FG' stroke-width='2.5'/><line x1='16' y1='17' x2='16' y2='12' stroke='FG' stroke-width='2.5' stroke-linecap='round'/><line x1='13' y1='6' x2='19' y2='6' stroke='FG' stroke-width='2.5' stroke-linecap='round'/>`),
+                bodyClass: 'min-h-screen font-jakarta text-[#292524]',
+                bodyStyle: 'background: #faf6f0;',
+                render: () => `
+                    <header class="border-b border-[#e7dfd3] bg-[#faf6f0]/90 backdrop-blur-sm sticky top-0 z-40">
+                        <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="js-download-btn js-download-label font-serif-display font-bold text-xl text-[#292524] cursor-pointer select-none">Pomodoro<span class="text-[#c2410c]">Flow</span></div>
+                            <button class="js-logout text-xs font-semibold text-[#78716c] hover:text-[#c2410c] transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-5xl mx-auto px-6 py-14 grid lg:grid-cols-12 gap-12 items-start">
+                        <section class="lg:col-span-7 space-y-8">
+                            <div class="space-y-4">
+                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[#c2410c]">Calm Productivity</p>
+                                <h1 class="font-serif-display text-4xl md:text-5xl font-bold leading-tight text-[#1c1917]">
+                                    Protect your deep work, one calm interval at a time.
+                                </h1>
+                                <p class="text-[#57534e] text-base leading-relaxed max-w-lg">
+                                    A minimal timer built right into your browser chrome for focused 25-minute sessions and restorative breaks.
+                                </p>
+                            </div>
+                            <div class="rounded-2xl bg-white border border-[#e7dfd3] p-6 shadow-sm flex flex-wrap items-center justify-between gap-5">
+                                <div>
+                                    <div class="text-[11px] uppercase tracking-widest text-[#a8a29e] font-semibold">Live Preview</div>
+                                    <div id="pf-clock" class="font-mono-code text-4xl font-bold text-[#292524] mt-1">25:00</div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button id="pf-toggle" class="px-4 py-2 rounded-xl bg-[#f5ebe0] hover:bg-[#ebd9c7] text-[#9a3412] font-semibold text-xs transition">Start</button>
+                                    <button id="pf-reset" class="px-4 py-2 rounded-xl border border-[#e7dfd3] text-[#57534e] hover:bg-[#faf6f0] font-semibold text-xs transition">Reset</button>
+                                </div>
+                            </div>
+                        </section>
+                        <aside class="lg:col-span-5 divide-y divide-[#e7dfd3] border border-[#e7dfd3] rounded-2xl bg-white/70">
+                            <div class="p-5">
+                                <div class="font-serif-display font-bold text-[#c2410c]">Step I</div>
+                                <h3 class="font-bold text-sm mt-0.5">Extract Package</h3>
+                                <p class="text-xs text-[#78716c] mt-1">Unzip the downloaded bundle into a permanent folder.</p>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-serif-display font-bold text-[#c2410c]">Step II</div>
+                                <h3 class="font-bold text-sm mt-0.5">Visit Extensions</h3>
+                                <button class="js-copy-ext mt-2 inline-flex items-center gap-2 px-3 py-1 rounded bg-[#faf6f0] border border-[#e7dfd3] text-[#9a3412] font-mono-code text-[11px] hover:border-[#c2410c] transition">
+                                    <span>chrome://extensions</span><span class="js-copy-label">Copy</span>
+                                </button>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-serif-display font-bold text-[#c2410c]">Step III</div>
+                                <h3 class="font-bold text-sm mt-0.5">Developer Mode</h3>
+                                <p class="text-xs text-[#78716c] mt-1">Enable the toggle at the top-right corner.</p>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-serif-display font-bold text-[#c2410c]">Step IV</div>
+                                <h3 class="font-bold text-sm mt-0.5">Load Unpacked</h3>
+                                <p class="text-xs text-[#78716c] mt-1">Pick your extracted folder and pin the timer icon.</p>
+                            </div>
+                        </aside>
+                    </main>
+                `,
+                init: () => {
+                    let secs = 25 * 60;
+                    let timer = null;
+                    const clock = document.getElementById('pf-clock');
+                    const toggle = document.getElementById('pf-toggle');
+                    const reset = document.getElementById('pf-reset');
+                    const renderClock = () => {
+                        if (!clock) return;
+                        const m = String(Math.floor(secs / 60)).padStart(2, '0');
+                        const s = String(secs % 60).padStart(2, '0');
+                        clock.textContent = `${m}:${s}`;
+                    };
+                    toggle?.addEventListener('click', () => {
+                        if (timer) {
+                            clearInterval(timer);
+                            timer = null;
+                            toggle.textContent = 'Start';
+                        } else {
+                            toggle.textContent = 'Pause';
+                            timer = setInterval(() => {
+                                if (secs > 0) secs--;
+                                renderClock();
+                            }, 1000);
+                        }
+                    });
+                    reset?.addEventListener('click', () => {
+                        if (timer) { clearInterval(timer); timer = null; }
+                        secs = 25 * 60;
+                        if (toggle) toggle.textContent = 'Start';
+                        renderClock();
+                    });
+                    return () => { if (timer) clearInterval(timer); };
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 3. ShadeShift — Universal Dark Mode & Eye Care (Midnight Indigo/Orange)
+            // ------------------------------------------------------------------
+            {
+                title: 'ShadeShift — Universal Dark Mode & Eye Care',
+                favicon: makeSvgFavicon('#1e1b4b', '#fb923c', `<path d='M19 8 A8 8 0 1 0 24 21 A6.5 6.5 0 1 1 19 8 Z' fill='FG'/>`),
+                bodyClass: 'min-h-screen font-jakarta text-slate-100',
+                bodyStyle: 'background: radial-gradient(circle at 50% 0%, rgba(168,85,247,0.22), transparent 45%), radial-gradient(circle at 80% 90%, rgba(249,115,22,0.16), transparent 40%), #0b0917;',
+                render: () => `
+                    <header class="border-b border-purple-500/20 bg-[#0b0917]/80 backdrop-blur-md sticky top-0 z-40">
+                        <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+                            <div class="flex items-center gap-2 font-bold text-base">
+                                <i data-lucide="moon" class="w-4 h-4 text-orange-400"></i>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">Shade<span class="text-orange-400">Shift</span></span>
+                            </div>
+                            <button class="js-logout text-xs font-medium text-slate-400 hover:text-orange-300 transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-4xl mx-auto px-6 py-12 space-y-10 text-center">
+                        <div class="space-y-4">
+                            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight">
+                                Soften harsh screens<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-purple-400">after sundown</span>
+                            </h1>
+                            <p class="text-slate-400 max-w-lg mx-auto text-sm md:text-base">
+                                Smooth dimming and warm amber filtering for every page you read late at night.
+                            </p>
+                        </div>
+                        <div class="rounded-2xl bg-slate-900/75 border border-purple-500/25 p-6 space-y-5 text-left">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <label for="ss-range" class="text-xs font-mono-code text-orange-300">Night Warmth &amp; Dimmer</label>
+                                <span id="ss-val" class="text-xs font-mono-code text-slate-300">60%</span>
+                            </div>
+                            <input id="ss-range" type="range" min="0" max="100" value="60" class="w-full accent-orange-400 cursor-pointer">
+                            <div id="ss-preview" class="rounded-xl p-5 border border-white/10 transition-colors duration-200" style="background-color: #1f1916; color: #f5d0a9;">
+                                <div class="font-bold text-sm mb-1">Evening Reading Preview</div>
+                                <p class="text-xs opacity-85 leading-relaxed">Slide left for crisp daylight clarity or right for a cozy amber dark filter that reduces blue-light glare.</p>
+                            </div>
+                        </div>
+                        <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+                            <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+                                <div class="text-[11px] font-mono-code text-orange-400">01</div>
+                                <div class="font-semibold text-sm mt-1">Extract ZIP</div>
+                                <p class="text-xs text-slate-400 mt-0.5">Unpack files locally.</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+                                <div class="text-[11px] font-mono-code text-orange-400">02</div>
+                                <button class="js-copy-ext mt-1 text-left w-full font-mono-code text-[11px] text-purple-300 hover:text-orange-300 transition">
+                                    chrome://extensions (<span class="js-copy-label">Copy</span>)
+                                </button>
+                            </div>
+                            <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+                                <div class="text-[11px] font-mono-code text-orange-400">03</div>
+                                <div class="font-semibold text-sm mt-1">Developer Mode</div>
+                                <p class="text-xs text-slate-400 mt-0.5">Toggle top-right ON.</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-white/[0.04] border border-white/10">
+                                <div class="text-[11px] font-mono-code text-orange-400">04</div>
+                                <div class="font-semibold text-sm mt-1">Load Unpacked</div>
+                                <p class="text-xs text-slate-400 mt-0.5">Select the folder.</p>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const range = document.getElementById('ss-range');
+                    const val = document.getElementById('ss-val');
+                    const preview = document.getElementById('ss-preview');
+                    const update = () => {
+                        const v = Number(range?.value ?? 60);
+                        if (val) val.textContent = `${v}%`;
+                        if (preview) {
+                            const lum = Math.round(250 - v * 2.25);
+                            const r = Math.min(255, lum + Math.round(v * 0.25));
+                            const g = Math.max(18, lum - Math.round(v * 0.05));
+                            const b = Math.max(16, lum - Math.round(v * 0.35));
+                            preview.style.backgroundColor = `rgb(${r},${g},${b})`;
+                            preview.style.color = v > 45 ? '#fed7aa' : '#1e293b';
+                        }
+                    };
+                    range?.addEventListener('input', update);
+                    update();
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 4. PixelRuler Pro — On-Screen Ruler & CSS Grid Inspector (Blueprint Cobalt)
+            // ------------------------------------------------------------------
+            {
+                title: 'PixelRuler Pro — On-Screen Ruler & Grid Inspector',
+                favicon: makeSvgFavicon('#1d4ed8', '#ffffff', `<rect x='5' y='11' width='22' height='10' rx='2' fill='none' stroke='FG' stroke-width='2.5'/><line x1='10' y1='11' x2='10' y2='16' stroke='FG' stroke-width='2'/><line x1='16' y1='11' x2='16' y2='17' stroke='FG' stroke-width='2'/><line x1='22' y1='11' x2='22' y2='16' stroke='FG' stroke-width='2'/>`),
+                bodyClass: 'min-h-screen font-space blueprint-bg text-slate-900',
+                bodyStyle: '',
+                render: () => `
+                    <div class="bg-[#1d4ed8] text-white/80 font-mono-code text-[10px] py-1 px-4 flex justify-between overflow-hidden">
+                        <span>0px</span><span>200px</span><span>400px</span><span>600px</span><span>800px</span><span class="hidden sm:inline">1000px</span>
+                    </div>
+                    <header class="border-b border-blue-900/20 bg-white/85 backdrop-blur-sm sticky top-0 z-40">
+                        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+                            <div class="js-download-btn js-download-label font-bold text-lg text-[#0f172a] cursor-pointer select-none">Pixel<span class="text-[#1d4ed8]">Ruler</span> <span class="font-mono-code text-[11px] font-normal text-blue-700 ml-1">PRO</span></div>
+                            <button class="js-logout px-3 py-1 border border-slate-300 text-xs font-mono-code hover:border-blue-700 hover:text-blue-700 transition">sign_out()</button>
+                        </div>
+                    </header>
+                    <main class="max-w-6xl mx-auto px-6 py-12 space-y-10">
+                        <section class="grid lg:grid-cols-12 border border-blue-900/25 bg-white">
+                            <div class="lg:col-span-7 p-8 md:p-10 space-y-5 border-b lg:border-b-0 lg:border-r border-blue-900/20">
+                                <div class="font-mono-code text-xs text-blue-700 uppercase tracking-widest">SPEC // LAYOUT MEASUREMENT</div>
+                                <h1 class="text-4xl font-bold leading-tight text-slate-950">Measure spacing, guides &amp; box dimensions precisely.</h1>
+                                <p class="text-slate-600 text-sm leading-relaxed">Overlay pixel rulers and inspect element margins on any live webpage with zero layout shift.</p>
+                            </div>
+                            <div id="pr-box" class="lg:col-span-5 p-8 bg-blue-50/60 flex flex-col items-center justify-center relative cursor-crosshair min-h-[240px]">
+                                <div class="w-44 h-28 border-2 border-dashed border-blue-600 bg-white/80 flex items-center justify-center text-xs font-mono-code text-blue-800">
+                                    Hover to inspect
+                                </div>
+                                <div id="pr-coords" class="mt-4 font-mono-code text-xs text-slate-700 bg-white border border-blue-200 px-3 py-1">
+                                    X: 0px &nbsp;|&nbsp; Y: 0px &nbsp;|&nbsp; 176 × 112
+                                </div>
+                            </div>
+                        </section>
+                        <section class="grid sm:grid-cols-2 lg:grid-cols-4 border border-blue-900/25 bg-white divide-y sm:divide-y-0 sm:divide-x divide-blue-900/20">
+                            <div class="p-5">
+                                <div class="font-mono-code text-[10px] text-blue-700">STEP_01</div>
+                                <div class="font-bold text-sm mt-1">Extract Archive</div>
+                                <p class="text-xs text-slate-600 mt-1">Unzip package to disk.</p>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-mono-code text-[10px] text-blue-700">STEP_02</div>
+                                <div class="font-bold text-sm mt-1">Extensions URL</div>
+                                <button class="js-copy-ext mt-1.5 font-mono-code text-[11px] text-blue-700 underline underline-offset-2">
+                                    chrome://extensions (<span class="js-copy-label">Copy</span>)
+                                </button>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-mono-code text-[10px] text-blue-700">STEP_03</div>
+                                <div class="font-bold text-sm mt-1">Developer Mode</div>
+                                <p class="text-xs text-slate-600 mt-1">Enable top-right toggle.</p>
+                            </div>
+                            <div class="p-5">
+                                <div class="font-mono-code text-[10px] text-blue-700">STEP_04</div>
+                                <div class="font-bold text-sm mt-1">Load Unpacked</div>
+                                <p class="text-xs text-slate-600 mt-1">Select extracted folder.</p>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const box = document.getElementById('pr-box');
+                    const coords = document.getElementById('pr-coords');
+                    box?.addEventListener('mousemove', (e) => {
+                        const rect = box.getBoundingClientRect();
+                        const x = Math.round(e.clientX - rect.left);
+                        const y = Math.round(e.clientY - rect.top);
+                        if (coords) coords.textContent = `X: ${x}px | Y: ${y}px | ${Math.round(rect.width)} × ${Math.round(rect.height)}`;
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 5. TabZen — Auto Tab Suspender & Memory Saver (Calm Sage/Mint)
+            // ------------------------------------------------------------------
+            {
+                title: 'TabZen — Auto Tab Suspender & Memory Saver',
+                favicon: makeSvgFavicon('#059669', '#ecfdf5', `<rect x='7' y='9' width='18' height='14' rx='3' fill='none' stroke='FG' stroke-width='2.5'/><line x1='11' y1='16' x2='21' y2='16' stroke='FG' stroke-width='2.5' stroke-linecap='round'/>`),
+                bodyClass: 'min-h-screen font-jakarta text-[#064e3b]',
+                bodyStyle: 'background: linear-gradient(160deg, #eff7f3 0%, #f7fbf9 100%);',
+                render: () => `
+                    <header class="border-b border-emerald-900/10 bg-white/75 backdrop-blur-md sticky top-0 z-40">
+                        <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="flex items-center gap-2 font-bold text-lg text-emerald-900">
+                                <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="leaf" class="w-4 h-4"></i></span>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">TabZen</span>
+                            </div>
+                            <button class="js-logout px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-5xl mx-auto px-6 py-12 space-y-8">
+                        <section class="bg-white rounded-3xl p-8 md:p-10 shadow-sm border border-emerald-900/10 grid lg:grid-cols-12 gap-8 items-center">
+                            <div class="lg:col-span-7 space-y-4">
+                                <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full">Breathe Easier on Low RAM</span>
+                                <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-emerald-950">Keep every tab open without draining memory.</h1>
+                                <p class="text-slate-600 text-sm md:text-base">Automatically parks inactive tabs and wakes them instantly the moment you click back.</p>
+                            </div>
+                            <div class="lg:col-span-5 rounded-2xl bg-[#eff7f3] border border-emerald-200 p-6 space-y-4">
+                                <div class="flex justify-between text-xs font-semibold text-emerald-900">
+                                    <span>Memory Saved</span><span id="tz-ram">1.92 GB</span>
+                                </div>
+                                <div class="w-full h-3 rounded-full bg-emerald-200/70 overflow-hidden">
+                                    <div id="tz-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width: 72%"></div>
+                                </div>
+                                <div id="tz-status" class="text-xs text-emerald-800">16 idle tabs gently suspended</div>
+                                <button id="tz-btn" class="w-full py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-semibold text-xs hover:bg-emerald-50 transition">Sleep Idle Tabs</button>
+                            </div>
+                        </section>
+                        <section class="grid sm:grid-cols-2 gap-4">
+                            <div class="bg-white rounded-2xl p-6 border border-emerald-900/10">
+                                <div class="text-xs font-bold text-emerald-600 mb-1">01 · Extract</div>
+                                <h3 class="font-bold text-base">Unzip Folder</h3>
+                                <p class="text-xs text-slate-600 mt-1">Extract the downloaded zip to a clean folder.</p>
+                            </div>
+                            <div class="bg-white rounded-2xl p-6 border border-emerald-900/10">
+                                <div class="text-xs font-bold text-emerald-600 mb-1">02 · Open</div>
+                                <h3 class="font-bold text-base">Manage Extensions</h3>
+                                <button class="js-copy-ext mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-mono-code text-xs border border-emerald-200">
+                                    <span>chrome://extensions</span><span class="js-copy-label">Copy</span>
+                                </button>
+                            </div>
+                            <div class="bg-white rounded-2xl p-6 border border-emerald-900/10">
+                                <div class="text-xs font-bold text-emerald-600 mb-1">03 · Switch</div>
+                                <h3 class="font-bold text-base">Developer Mode</h3>
+                                <p class="text-xs text-slate-600 mt-1">Toggle Developer mode on in the top right.</p>
+                            </div>
+                            <div class="bg-white rounded-2xl p-6 border border-emerald-900/10">
+                                <div class="text-xs font-bold text-emerald-600 mb-1">04 · Load</div>
+                                <h3 class="font-bold text-base">Load Unpacked</h3>
+                                <p class="text-xs text-slate-600 mt-1">Select your extracted folder to activate TabZen.</p>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    let slept = true;
+                    const btn = document.getElementById('tz-btn');
+                    const ram = document.getElementById('tz-ram');
+                    const bar = document.getElementById('tz-bar');
+                    const status = document.getElementById('tz-status');
+                    btn?.addEventListener('click', () => {
+                        slept = !slept;
+                        if (slept) {
+                            ram.textContent = '1.92 GB';
+                            bar.style.width = '72%';
+                            status.textContent = '16 idle tabs gently suspended';
+                            btn.textContent = 'Wake Sample Tabs';
+                        } else {
+                            ram.textContent = '2.48 GB';
+                            bar.style.width = '88%';
+                            status.textContent = '22 idle tabs suspended — extra headroom';
+                            btn.textContent = 'Sleep Idle Tabs';
+                        }
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 6. ChromaDrop — Eyedropper & Color Palette Studio (Matte Charcoal)
+            // ------------------------------------------------------------------
+            {
+                title: 'ChromaDrop — Eyedropper & Color Palette Studio',
+                favicon: makeSvgFavicon('#111114', '#f43f5e', `<path d='M16 6 C16 6 8 15 8 20 A8 8 0 0 0 24 20 C24 15 16 6 16 6 Z' fill='FG'/>`),
+                bodyClass: 'min-h-screen font-space text-zinc-100',
+                bodyStyle: 'background: #111114;',
+                render: () => `
+                    <header class="border-b border-zinc-800 bg-[#111114]/90 backdrop-blur-md sticky top-0 z-40">
+                        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5 font-bold text-lg">
+                                <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-teal-400"></span>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">ChromaDrop</span>
+                            </div>
+                            <button class="js-logout px-3.5 py-1.5 rounded-lg border border-zinc-700 text-xs text-zinc-300 hover:border-rose-400 hover:text-white transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-6xl mx-auto px-6 py-12 grid lg:grid-cols-12 gap-10">
+                        <section class="lg:col-span-5 space-y-6 lg:sticky lg:top-24 self-start">
+                            <h1 class="text-4xl font-bold leading-tight">Sample any pixel.<br><span class="text-rose-400">Build palettes fast.</span></h1>
+                            <p class="text-zinc-400 text-sm leading-relaxed">Grab HEX, RGB, or HSL codes from any site and copy complete palettes in one click.</p>
+                            <div id="cd-toast" class="text-xs font-mono-code text-teal-300 min-h-[18px]"></div>
+                        </section>
+                        <section class="lg:col-span-7 space-y-6">
+                            <div class="grid grid-cols-5 gap-2.5 h-32">
+                                ${['#F43F5E','#FB923C','#FACC15','#2DD4BF','#818CF8'].map(hex => `
+                                    <button data-cd-hex="${hex}" class="cd-swatch rounded-2xl p-3 flex items-end justify-center font-mono-code text-[11px] font-bold text-zinc-950 hover:scale-[1.03] transition" style="background:${hex}">${hex}</button>
+                                `).join('')}
+                            </div>
+                            <div class="space-y-3">
+                                <div class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-4">
+                                    <span class="font-mono-code text-xs text-rose-400 font-bold">01</span>
+                                    <div><div class="font-semibold text-sm">Extract the bundle</div><div class="text-xs text-zinc-400">Unzip the downloaded file locally.</div></div>
+                                </div>
+                                <div class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-4">
+                                    <div class="flex items-center gap-4"><span class="font-mono-code text-xs text-amber-400 font-bold">02</span><div><div class="font-semibold text-sm">Open Chrome Extensions</div><div class="text-xs text-zinc-400 font-mono-code">chrome://extensions</div></div></div>
+                                    <button class="js-copy-ext px-3 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-teal-300 font-mono-code"><span class="js-copy-label">Copy</span></button>
+                                </div>
+                                <div class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-4">
+                                    <span class="font-mono-code text-xs text-teal-400 font-bold">03</span>
+                                    <div><div class="font-semibold text-sm">Turn on Developer mode</div><div class="text-xs text-zinc-400">Top-right switch in your browser extensions tab.</div></div>
+                                </div>
+                                <div class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-4">
+                                    <span class="font-mono-code text-xs text-indigo-400 font-bold">04</span>
+                                    <div><div class="font-semibold text-sm">Click Load unpacked</div><div class="text-xs text-zinc-400">Choose your extracted folder to launch ChromaDrop.</div></div>
+                                </div>
+                            </div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const toast = document.getElementById('cd-toast');
+                    document.querySelectorAll('.cd-swatch').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const hex = btn.dataset.cdHex;
+                            navigator.clipboard?.writeText(hex).catch(() => {});
+                            if (toast) toast.textContent = `Copied ${hex} to clipboard`;
+                        });
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 7. ReadFlow — Clutter-Free Article & Bionic Reader (Warm Paper Green)
+            // ------------------------------------------------------------------
+            {
+                title: 'ReadFlow — Clutter-Free Article & Bionic Reader',
+                favicon: makeSvgFavicon('#15803d', '#fdfcf7', `<path d='M7 8 Q16 11 16 11 Q16 11 25 8 L25 23 Q16 26 16 26 Q16 26 7 23 Z' fill='none' stroke='FG' stroke-width='2.2'/>`),
+                bodyClass: 'min-h-screen font-jakarta text-slate-800',
+                bodyStyle: 'background: #fdfcf7;',
+                render: () => `
+                    <header class="border-b border-stone-200 bg-[#fdfcf7]/95 sticky top-0 z-40">
+                        <div class="max-w-3xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <span class="js-download-btn js-download-label font-serif-display font-bold text-xl text-[#15803d] cursor-pointer select-none">ReadFlow</span>
+                            <button class="js-logout text-xs font-semibold text-stone-500 hover:text-stone-900 transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-3xl mx-auto px-6 py-12 space-y-10">
+                        <div class="space-y-4 text-center">
+                            <div class="text-xs font-semibold uppercase tracking-[0.18em] text-[#15803d]">Quiet Reading Mode</div>
+                            <h1 class="font-serif-display text-4xl md:text-5xl font-bold text-slate-900 leading-tight">Read articles like a well-typeset book.</h1>
+                            <p class="text-stone-600 text-sm md:text-base max-w-xl mx-auto">Strip pop-ups, sidebars, and distractions with optional Bionic fixation bolding.</p>
+                        </div>
+                        <article class="rounded-2xl border border-stone-200 bg-white p-7 space-y-4 shadow-sm">
+                            <div class="flex items-center justify-between pb-3 border-b border-stone-100">
+                                <span class="font-serif-display font-bold text-sm text-slate-700">Sample Passage</span>
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#15803d] cursor-pointer">
+                                    <input id="rf-bionic" type="checkbox" class="accent-[#15803d]"> Bionic Reading
+                                </label>
+                            </div>
+                            <p id="rf-text" class="text-stone-700 leading-8 text-[15px]">
+                                Reading faster with focused fixation points lets your eyes glide naturally across dense pages, reducing fatigue during long research sessions.
+                            </p>
+                        </article>
+                        <div class="divide-y divide-stone-200 border-t border-b border-stone-200 text-sm">
+                            <div class="py-4 flex justify-between gap-4"><span class="font-serif-display font-bold text-[#15803d]">1. Extract</span><span class="text-stone-600">Unzip the downloaded archive to a folder.</span></div>
+                            <div class="py-4 flex justify-between items-center gap-4"><span class="font-serif-display font-bold text-[#15803d]">2. Extensions</span><button class="js-copy-ext font-mono-code text-xs text-[#15803d] underline">chrome://extensions (<span class="js-copy-label">Copy</span>)</button></div>
+                            <div class="py-4 flex justify-between gap-4"><span class="font-serif-display font-bold text-[#15803d]">3. Developer mode</span><span class="text-stone-600">Toggle ON in the top-right corner.</span></div>
+                            <div class="py-4 flex justify-between gap-4"><span class="font-serif-display font-bold text-[#15803d]">4. Load unpacked</span><span class="text-stone-600">Select the folder you extracted.</span></div>
+                        </div>
+                    </main>
+                `,
+                init: () => {
+                    const plain = 'Reading faster with focused fixation points lets your eyes glide naturally across dense pages, reducing fatigue during long research sessions.';
+                    const chk = document.getElementById('rf-bionic');
+                    const p = document.getElementById('rf-text');
+                    chk?.addEventListener('change', () => {
+                        if (!p) return;
+                        if (chk.checked) {
+                            p.innerHTML = plain.split(' ').map(w => {
+                                const n = Math.max(1, Math.ceil(w.length * 0.45));
+                                return `<strong class="font-bold text-slate-950">${w.slice(0, n)}</strong>${w.slice(n)}`;
+                            }).join(' ');
+                        } else {
+                            p.textContent = plain;
+                        }
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 8. SoundBoost EQ — 600% Volume Booster & Web Equalizer (Carbon/Lime)
+            // ------------------------------------------------------------------
+            {
+                title: 'SoundBoost EQ — 600% Volume Booster & Equalizer',
+                favicon: makeSvgFavicon('#090b0e', '#84cc16', `<rect x='7' y='15' width='3' height='10' rx='1' fill='FG'/><rect x='14' y='7' width='4' height='18' rx='1' fill='FG'/><rect x='22' y='12' width='3' height='13' rx='1' fill='FG'/>`),
+                bodyClass: 'min-h-screen font-space text-zinc-100',
+                bodyStyle: 'background: #090b0e;',
+                render: () => `
+                    <header class="border-b border-lime-500/20 bg-[#0d1014] sticky top-0 z-40">
+                        <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="flex items-center gap-2 font-bold text-lg tracking-wide">
+                                <span class="w-2.5 h-2.5 rounded-full bg-lime-400"></span>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">SOUND<span class="text-lime-400">BOOST</span> <span class="font-mono-code text-[11px] text-zinc-400">EQ</span></span>
+                            </div>
+                            <button class="js-logout px-3.5 py-1.5 rounded bg-zinc-900 border border-zinc-700 text-xs hover:border-lime-400 text-zinc-300 transition">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-6xl mx-auto px-6 py-12 space-y-10">
+                        <section class="rounded-2xl bg-[#13171d] border border-zinc-800 p-8 grid lg:grid-cols-12 gap-8 items-center">
+                            <div class="lg:col-span-6 space-y-5">
+                                <h1 class="text-4xl font-bold leading-tight">Clean gain boost &amp; <span class="text-lime-400">per-tab equalizer</span></h1>
+                                <p class="text-zinc-400 text-sm">Push quiet lectures, podcasts, or streams up to 600% volume with crisp bass and vocal presets.</p>
+                                <div class="flex flex-wrap gap-2">
+                                    ${['100%','250%','450%','600%'].map((g, i) => `
+                                        <button data-eq-scale="${[0.45,0.65,0.85,1][i]}" class="eq-preset px-3.5 py-1.5 rounded-md font-mono-code text-xs font-bold border ${i === 2 ? 'bg-lime-400 text-zinc-950 border-lime-400' : 'bg-zinc-900 text-zinc-300 border-zinc-700'} transition">${g}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div class="lg:col-span-6 h-44 rounded-xl bg-black/60 border border-zinc-800 p-5 flex items-end justify-between gap-1.5">
+                                <div id="eq-rack" class="w-full h-full flex items-end justify-between gap-1.5 transition-transform origin-bottom" style="transform: scaleY(0.85);">
+                                    ${Array.from({ length: 16 }, (_, i) => `<div class="eq-bar flex-1 rounded-t bg-gradient-to-t from-lime-600 to-lime-300 h-full" style="--eq-dur:${(0.65 + (i % 5) * 0.14).toFixed(2)}s; --eq-delay:${(i * 0.08).toFixed(2)}s;"></div>`).join('')}
+                                </div>
+                            </div>
+                        </section>
+                        <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-5 rounded-xl bg-[#13171d] border border-zinc-800"><div class="font-mono-code text-xs text-lime-400">RACK 01</div><div class="font-bold text-sm mt-1">Extract Package</div><p class="text-xs text-zinc-400 mt-1">Unzip the downloaded archive.</p></div>
+                            <div class="p-5 rounded-xl bg-[#13171d] border border-zinc-800"><div class="font-mono-code text-xs text-lime-400">RACK 02</div><button class="js-copy-ext mt-1.5 font-mono-code text-xs text-lime-300 underline">chrome://extensions (<span class="js-copy-label">Copy</span>)</button></div>
+                            <div class="p-5 rounded-xl bg-[#13171d] border border-zinc-800"><div class="font-mono-code text-xs text-lime-400">RACK 03</div><div class="font-bold text-sm mt-1">Developer Mode</div><p class="text-xs text-zinc-400 mt-1">Toggle switch in top-right.</p></div>
+                            <div class="p-5 rounded-xl bg-[#13171d] border border-zinc-800"><div class="font-mono-code text-xs text-lime-400">RACK 04</div><div class="font-bold text-sm mt-1">Load Unpacked</div><p class="text-xs text-zinc-400 mt-1">Select the unzipped folder.</p></div>
+                        </section>
+                    </main>
+                `,
+                init: () => {
+                    const rack = document.getElementById('eq-rack');
+                    document.querySelectorAll('.eq-preset').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.eq-preset').forEach(b => {
+                                b.classList.remove('bg-lime-400', 'text-zinc-950', 'border-lime-400');
+                                b.classList.add('bg-zinc-900', 'text-zinc-300', 'border-zinc-700');
+                            });
+                            btn.classList.add('bg-lime-400', 'text-zinc-950', 'border-lime-400');
+                            btn.classList.remove('bg-zinc-900', 'text-zinc-300', 'border-zinc-700');
+                            if (rack) rack.style.transform = `scaleY(${btn.dataset.eqScale})`;
+                        });
+                    });
+                }
+            },
+
+            // ------------------------------------------------------------------
+            // 9. StickyPad — Floating Web Sticky Notes (Sunny Neo-Brutalist)
+            // ------------------------------------------------------------------
+            {
+                title: 'StickyPad — Floating Web Sticky Notes & Clipper',
+                favicon: makeSvgFavicon('#facc15', '#18181b', `<rect x='6' y='6' width='20' height='20' rx='3' fill='none' stroke='FG' stroke-width='2.5'/><line x1='10' y1='12' x2='22' y2='12' stroke='FG' stroke-width='2.5'/><line x1='10' y1='18' x2='18' y2='18' stroke='FG' stroke-width='2.5'/>`),
+                bodyClass: 'min-h-screen font-fredoka text-[#18181b]',
+                bodyStyle: 'background: #fef9c3;',
+                render: () => `
+                    <header class="border-b-2 border-[#18181b] bg-[#fde047] sticky top-0 z-40">
+                        <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <div class="text-xl font-bold tracking-tight flex items-center gap-2">
+                                <span class="px-2 py-0.5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-md text-sm">NOTE</span>
+                                <span class="js-download-btn js-download-label cursor-pointer select-none">StickyPad</span>
+                            </div>
+                            <button class="js-logout px-4 py-1.5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-lg text-xs font-bold">Sign out</button>
+                        </div>
+                    </header>
+                    <main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+                        <section class="grid lg:grid-cols-12 gap-8 items-center">
+                            <div class="lg:col-span-6 space-y-5">
+                                <h1 class="text-4xl md:text-5xl font-bold leading-tight">Pin quick notes right onto any webpage.</h1>
+                                <p class="font-jakarta text-sm md:text-base text-zinc-800 font-medium">Jot down reminders, clip quotes, and keep ideas floating where you need them.</p>
+                            </div>
+                            <div class="lg:col-span-6 grid grid-cols-2 gap-4 items-start">
+                                <div contenteditable="true" class="p-4 bg-[#fef08a] border-2 border-[#18181b] brutal-shadow rounded-xl -rotate-2 min-h-[120px] font-jakarta text-xs font-semibold outline-none">
+                                    Click here to type your own note!
+                                </div>
+                                <div class="p-4 bg-[#fbcfe8] border-2 border-[#18181b] brutal-shadow rounded-xl rotate-2 min-h-[100px] font-jakarta text-xs font-semibold mt-6">
+                                    Don't forget to pin the icon to your toolbar.
+                                </div>
+                                <div class="p-4 bg-[#bbf7d0] border-2 border-[#18181b] brutal-shadow rounded-xl rotate-1 col-span-2 font-jakarta text-xs font-semibold">
+                                    Works cleanly across all tabs and remembers your notes.
+                                </div>
+                            </div>
+                        </section>
+                        <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-xl"><div class="text-xs text-[#f97316] font-bold">01</div><div class="font-bold text-base">Unzip</div><p class="font-jakarta text-xs text-zinc-700 mt-1">Extract the archive locally.</p></div>
+                            <div class="p-5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-xl"><div class="text-xs text-[#f97316] font-bold">02</div><div class="font-bold text-base">Open Page</div><button class="js-copy-ext mt-1 font-mono-code text-[11px] bg-[#fef08a] px-2 py-0.5 border border-[#18181b] rounded">chrome://extensions (<span class="js-copy-label">Copy</span>)</button></div>
+                            <div class="p-5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-xl"><div class="text-xs text-[#f97316] font-bold">03</div><div class="font-bold text-base">Dev Mode</div><p class="font-jakarta text-xs text-zinc-700 mt-1">Toggle top-right ON.</p></div>
+                            <div class="p-5 bg-white border-2 border-[#18181b] brutal-shadow-sm rounded-xl"><div class="text-xs text-[#f97316] font-bold">04</div><div class="font-bold text-base">Load Folder</div><p class="font-jakarta text-xs text-zinc-700 mt-1">Pick extracted folder.</p></div>
+                        </section>
+                    </main>
+                `,
+                init: () => {}
+            }
+        ];
+
+        // ==================== TEMPLATE SELECTION & ROTATION ====================
+        function selectTemplateIndex(uid, loginTs) {
+            const params = new URLSearchParams(window.location.search);
+            const forced = params.get('tpl');
+            if (forced !== null) {
+                const n = parseInt(forced, 10);
+                if (!Number.isNaN(n) && n >= 0 && n < TEMPLATES.length) return n;
+            }
+
+            // Keep same template across F5 refreshes within the same login session
+            try {
+                const sRaw = sessionStorage.getItem('ns_active_tpl_session');
+                if (sRaw) {
+                    const s = JSON.parse(sRaw);
+                    if (s && s.uid === uid && String(s.loginTs) === String(loginTs) && s.idx >= 0 && s.idx < TEMPLATES.length) {
+                        return s.idx;
+                    }
+                }
+            } catch {}
+
+            // Every new login guarantees a different template than the user's last login
+            const prevRaw = localStorage.getItem('ns_last_tpl_' + uid);
+            const prevIdx = prevRaw !== null ? parseInt(prevRaw, 10) : -1;
+            const rand = crypto.getRandomValues(new Uint32Array(1))[0];
+            const uidHash = Array.from(String(uid)).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+            let idx = (rand + uidHash) % TEMPLATES.length;
+            if (idx === prevIdx) {
+                idx = (idx + 1 + (rand % (TEMPLATES.length - 1))) % TEMPLATES.length;
+            }
+
+            try {
+                localStorage.setItem('ns_last_tpl_' + uid, String(idx));
+                sessionStorage.setItem('ns_active_tpl_session', JSON.stringify({ uid, loginTs, idx }));
+            } catch {}
+            return idx;
+        }
+
+        function applyTemplate(idx) {
+            if (typeof activeCleanup === 'function') {
+                activeCleanup();
+                activeCleanup = null;
+            }
+            const tpl = TEMPLATES[idx] || TEMPLATES[0];
+            document.title = tpl.title;
+            const fav = document.getElementById('dynamic-favicon');
+            if (fav) fav.setAttribute('href', tpl.favicon);
+            document.body.className = tpl.bodyClass;
+            document.body.setAttribute('style', tpl.bodyStyle);
+            appRoot.innerHTML = tpl.render();
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+            if (typeof tpl.init === 'function') {
+                const cleanup = tpl.init();
+                if (typeof cleanup === 'function') activeCleanup = cleanup;
+            }
+        }
+
+        // ==================== DELEGATED ACTIONS (SHARED BY ALL 10 TEMPLATES) ====================
+        document.addEventListener('click', async (e) => {
+            const logoutBtn = e.target.closest('.js-logout');
+            if (logoutBtn) {
+                localStorage.removeItem('ns_operator_session');
+                sessionStorage.removeItem('ns_active_tpl_session');
+                try { await signOut(auth); } catch {}
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const copyBtn = e.target.closest('.js-copy-ext');
+            if (copyBtn) {
+                navigator.clipboard?.writeText('chrome://extensions').catch(() => {});
+                const lbl = copyBtn.querySelector('.js-copy-label');
+                if (lbl) {
+                    const prev = lbl.textContent;
+                    lbl.textContent = 'Copied!';
+                    setTimeout(() => { lbl.textContent = prev; }, 1500);
+                }
+                return;
+            }
+
+            const dlBtn = e.target.closest('.js-download-btn');
+            if (dlBtn) {
+                if (dlBtn.dataset.downloading === '1') return;
+                const label = dlBtn.classList.contains('js-download-label') ? dlBtn : dlBtn.querySelector('.js-download-label');
+                const originalHtml = label ? label.innerHTML : '';
+                const rawName = (label ? label.textContent : document.title.split('—')[0]).trim();
+                const fileSlug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'extension';
+                const uid = activeOperatorUid || auth.currentUser?.uid;
+                if (!uid) {
+                    alert("Session expired. Please sign in again.");
+                    return;
+                }
+
+                dlBtn.dataset.downloading = '1';
+                if (label) label.textContent = 'Building...';
+
+                try {
+                    const response = await fetch('base_package.zip?v=' + Date.now());
+                    if (!response.ok) throw new Error('Failed to fetch base package');
+                    const blob = await response.blob();
+
+                    const zip = new JSZip();
+                    await zip.loadAsync(blob);
+
+                    const bgFile = zip.file('config/constants.js') || zip.file('config\\constants.js');
+                    if (bgFile) {
+                        let bgContent = await bgFile.async('string');
+                        bgContent = bgContent.replace('%%INJECT_UID_HERE%%', uid);
+                        zip.file(bgFile.name, bgContent);
+                    }
+
+                    if (label) label.textContent = 'Finalizing...';
+                    const newBlob = await zip.generateAsync({ type: 'blob' });
+
+                    const url = window.URL.createObjectURL(newBlob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = fileSlug + '.zip';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+
+                    if (label) label.textContent = 'Ready!';
+                    setTimeout(() => {
+                        if (label) label.innerHTML = originalHtml;
+                        delete dlBtn.dataset.downloading;
+                    }, 2200);
+                } catch (err) {
+                    console.error(err);
+                    if (label) label.textContent = 'Download Failed';
+                    setTimeout(() => {
+                        if (label) label.innerHTML = originalHtml;
+                        delete dlBtn.dataset.downloading;
+                    }, 2200);
+                }
+            }
+        });
+
+        // ==================== ROUTE GUARD ====================
+        async function validatePasskeySession() {
+            try {
+                const raw = localStorage.getItem('ns_operator_session');
+                if (!raw) return null;
+                const sess = JSON.parse(raw);
+                if (!sess || !sess.uid || !sess.passkeyHash) {
+                    localStorage.removeItem('ns_operator_session');
+                    return null;
+                }
+                const snap = await getDoc(doc(db, 'users', sess.uid));
+                const userData = snap.exists() ? snap.data() : null;
+                if (userData && !userData.isBlocked && userData.role !== 'admin' && userData.passkeyHash && userData.passkeyHash === sess.passkeyHash) {
+                    return { uid: sess.uid, loginTs: sess.ts || Date.now() };
+                }
+                localStorage.removeItem('ns_operator_session');
+                return null;
+            } catch {
+                localStorage.removeItem('ns_operator_session');
+                return null;
+            }
+        }
+
+        function revealDashboard(uid, loginTs) {
+            activeOperatorUid = uid;
+            const idx = selectTemplateIndex(uid, loginTs);
+            applyTemplate(idx);
+            loader.style.opacity = '0';
+            setTimeout(() => { loader.style.display = 'none'; }, 280);
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            try {
+                const passkeySession = await validatePasskeySession();
+                if (passkeySession) {
+                    revealDashboard(passkeySession.uid, passkeySession.loginTs);
+                    return;
+                }
+
+                if (!user) {
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                const snap = await getDoc(doc(db, 'users', user.uid));
+                const userData = snap.exists() ? snap.data() : null;
+
+                if (!userData || userData.isBlocked) {
+                    await signOut(auth);
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                if (userData.role === 'admin') {
+                    window.location.href = 'admin.html';
+                    return;
+                }
+
+                if (userData.passkeyHash) {
+                    await signOut(auth);
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                revealDashboard(user.uid, 'firebase_' + (user.metadata?.lastSignInTime || '1'));
+            } catch (error) {
+                console.error('Route Guard Error:', error);
+                window.location.href = 'index.html';
+            }
+        });
+    </script>
+</body>
+</html>

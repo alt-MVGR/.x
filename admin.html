@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALT-MVGR — Admin Console</title>
+    
+    <!-- Typography: IBM Plex Sans & IBM Plex Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        // Suppress Tailwind CDN production warning in console
+        const _origWarn = console.warn;
+        console.warn = (...args) => {
+            if (args[0] && typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com')) return;
+            _origWarn.apply(console, args);
+        };
+
+        // Early fail-safe global click & shortcut queue
+        window._secEnclaveClicks = 0;
+        window._secEnclavePing = function() {
+            if (window._handleGlyphClickDirect) {
+                window._handleGlyphClickDirect();
+            } else {
+                window._secEnclaveClicks = (window._secEnclaveClicks || 0) + 1;
+            }
+        };
+    </script>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'term-void': '#090d12',
+                        'term-surface': '#0f151e',
+                        'term-panel': '#151d29',
+                        'term-green': '#10b981',
+                        'term-green-dim': 'rgba(16, 185, 129, 0.12)',
+                        'term-cyan': '#38bdf8',
+                        'term-amber': '#f59e0b',
+                        'term-red': '#ef4444',
+                        'term-border': 'rgba(255, 255, 255, 0.08)',
+                    },
+                    fontFamily: {
+                        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"IBM Plex Mono"', 'monospace'],
+                        terminal: ['"IBM Plex Mono"', 'monospace'],
+                        hud: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --accent-emerald: #10b981;
+            --accent-sky: #38bdf8;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+        }
+
+        body {
+            background-color: #090d12;
+            color: #e2e8f0;
+            font-family: 'IBM Plex Sans', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Scanlines Overlay (used only inside #defenseOverlay) */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.18) 50%),
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            background-size: 100% 3px, 6px 100%;
+            z-index: 990;
+            opacity: 0.25;
+        }
+
+        /* Translucent Dark Ops Card (preserves Matrix visibility underneath) */
+        .term-card {
+            background: rgba(13, 18, 26, 0.84);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+            position: relative;
+            transition: border-color 0.18s ease, background-color 0.18s ease;
+        }
+        .term-card:hover {
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        /* Screen Shake for Security Lockout Alert */
+        @keyframes screen-glitch-shake {
+            0% { transform: translate(0, 0) scale(1); }
+            10% { transform: translate(-3px, 2px) scale(1.002); }
+            20% { transform: translate(3px, -2px) scale(0.998); }
+            30% { transform: translate(-2px, -3px) scale(1.001); }
+            40% { transform: translate(2px, 3px) scale(1); }
+            50% { transform: translate(-3px, 1px) scale(1.002); }
+            60% { transform: translate(3px, -1px) scale(0.999); }
+            70% { transform: translate(-1px, -2px) scale(1.001); }
+            80% { transform: translate(2px, 2px) scale(1); }
+            90% { transform: translate(-2px, -1px) scale(1.001); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        .prank-shaking {
+            animation: screen-glitch-shake 0.22s infinite;
+        }
+
+        /* Strobe flash for alert */
+        @keyframes alert-strobe {
+            0%, 100% { background-color: rgba(15, 0, 4, 0.98); }
+            50% { background-color: rgba(45, 0, 10, 0.98); }
+        }
+        .defense-backdrop {
+            animation: alert-strobe 1.2s infinite;
+        }
+
+        /* Matrix Canvas Background */
+        #matrixCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.24;
+        }
+
+        /* Subtle Dark Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.5); }
+
+        /* Collapsible dropdown summaries */
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+    </style>
+</head>
+
+<body class="selection:bg-emerald-500/30 selection:text-emerald-100">
+    <canvas id="matrixCanvas"></canvas>
+
+    <!-- ==================== TOP NAV / STATUS BAR ==================== -->
+    <header class="sticky top-0 z-50 bg-[#090d12]/85 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 py-3">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4 relative z-10">
+            
+            <!-- Left: Brand & Status -->
+            <div class="flex items-center gap-3">
+                <button onclick="_secEnclavePing()" class="w-9 h-9 rounded-md bg-white/[0.03] border border-white/10 flex items-center justify-center text-slate-300 hover:text-emerald-400 hover:border-emerald-500/40 transition relative" aria-label="Mainframe Signature">
+                    <span id="brandGlyph" class="flex items-center justify-center">
+                        <i data-lucide="shield" class="w-4 h-4"></i>
+                    </span>
+                    <span id="beaconLed" class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#090d12]"></span>
+                </button>
+                
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-semibold tracking-tight text-white text-sm">ALT-MVGR</span>
+                        <span class="text-slate-600 text-xs">/</span>
+                        <span class="text-xs text-slate-400 font-medium">Admin Console</span>
+                        <span id="securityModeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/25">
+                            Restricted
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 font-mono mt-0.5">
+                        <span id="sessionHex">0x9F82A4C0</span> · <span id="authClearance">Restricted</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Center: Command Input -->
+            <div class="flex-1 max-w-sm hidden md:flex items-center gap-2 bg-[#0f151e]/90 border border-white/10 rounded-md px-3 py-1.5 focus-within:border-emerald-500/50 transition">
+                <span class="text-emerald-500 text-xs font-mono font-medium select-none">&gt;</span>
+                <input type="text" id="cliInput" placeholder="Run command (type 'help')..." class="w-full bg-transparent text-xs text-slate-200 font-mono focus:outline-none placeholder-slate-500" autocomplete="off" spellcheck="false">
+                <kbd class="text-[10px] text-slate-500 font-mono px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">↵</kbd>
+            </div>
+
+            <!-- Right: Controls -->
+            <div class="flex items-center gap-2 text-xs">
+                <button onclick="toggleMatrixRain()" id="matrixBtn" class="px-2.5 py-1.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white transition font-medium">
+                    Matrix: On
+                </button>
+
+                <button onclick="toggleAudioFx()" id="audioBtn" class="px-2.5 py-1.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white transition font-medium">
+                    Audio: On
+                </button>
+
+                <button onclick="_lockSession()" id="lockSessionBtn" class="hidden px-2.5 py-1.5 rounded-md border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition font-medium">
+                    Lock Session
+                </button>
+
+                <button onclick="logout()" class="px-3 py-1.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white transition font-medium">
+                    Sign Out
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- ==================== MAIN VIEWPORT ==================== -->
+    <main id="main-content" class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6 relative z-10">
+
+        <!-- ========================================================================= -->
+        <!-- VIEW 1: RESTRICTED GATEWAY VIEW (SHOWN BY DEFAULT)                        -->
+        <!-- ========================================================================= -->
+        <div id="enclaveContainmentView" class="space-y-6">
+            
+            <!-- Status Banner -->
+            <div class="term-card px-5 py-4 rounded-lg border-red-500/25">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-9 h-9 rounded-md bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400 shrink-0">
+                            <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-semibold text-white">
+                                Restricted Telemetry Gateway
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                Hardware enclave active. Zero-trust isolation enforced under RFC-8446.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="text-right font-mono text-xs">
+                        <div class="text-slate-400">Enclave: <span class="text-red-400 font-medium">Locked</span></div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">0xDEAD_BEEF_88</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metrics Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="term-card p-5 rounded-lg">
+                    <div class="text-slate-400 text-xs font-medium">Packet Load</div>
+                    <div class="text-2xl font-semibold font-mono text-white mt-2 tabular-nums">148 /s</div>
+                    <div class="text-xs text-slate-500 mt-1">Ingress filtered</div>
+                </div>
+
+                <div class="term-card p-5 rounded-lg">
+                    <div class="text-slate-400 text-xs font-medium">Cipher Suite</div>
+                    <div class="text-2xl font-semibold font-mono text-white mt-2">RSA-4096</div>
+                    <div class="text-xs text-slate-500 mt-1">Key rotation active</div>
+                </div>
+
+                <div class="term-card p-5 rounded-lg">
+                    <div class="text-slate-400 text-xs font-medium">Gateways</div>
+                    <div class="text-2xl font-semibold font-mono text-emerald-400 mt-2 tabular-nums">4 Online</div>
+                    <div class="text-xs text-slate-500 mt-1">Syscall filter active</div>
+                </div>
+
+                <div class="term-card p-5 rounded-lg">
+                    <div class="text-slate-400 text-xs font-medium">Integrity Hash</div>
+                    <div class="text-2xl font-semibold font-mono text-sky-400 mt-2">#0x77A19B</div>
+                    <div class="text-xs text-slate-500 mt-1">Synchronized</div>
+                </div>
+            </div>
+
+            <!-- Controls & Stream -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Left (7 Cols): Subroutines -->
+                <details open class="lg:col-span-7 term-card rounded-lg group">
+                    <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-slate-400"></i>
+                            Administrative Directives
+                        </h3>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[11px] text-slate-500 font-mono">ENCLAVE_CONTROL</span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180"></i>
+                        </div>
+                    </summary>
+
+                    <div class="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-4">
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Authorized operators may invoke subsystem directives below. Unauthorized access triggers automatic defensive lockdown.
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <button onclick="triggerSecurityLockout('FIREWALL_PURGE')" class="p-3.5 bg-[#090d12]/70 border border-white/[0.08] hover:border-amber-500/40 hover:bg-amber-500/[0.04] rounded-md text-left transition flex items-start justify-between gap-3 group/btn">
+                                <div>
+                                    <div class="text-xs font-semibold text-slate-200 group-hover/btn:text-amber-300 transition">Flush Kernel Firewall</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">Purges iptables &amp; routing tables</div>
+                                </div>
+                                <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400/80 shrink-0 mt-0.5"></i>
+                            </button>
+
+                            <button onclick="triggerSecurityLockout('PURGE_ALL_DATA')" class="p-3.5 bg-[#090d12]/70 border border-white/[0.08] hover:border-red-500/40 hover:bg-red-500/[0.04] rounded-md text-left transition flex items-start justify-between gap-3 group/btn">
+                                <div>
+                                    <div class="text-xs font-semibold text-slate-200 group-hover/btn:text-red-300 transition">Purge Repositories</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">Deconstructs database sectors</div>
+                                </div>
+                                <i data-lucide="database" class="w-4 h-4 text-red-400/80 shrink-0 mt-0.5"></i>
+                            </button>
+
+                            <button onclick="triggerSecurityLockout('EXFIL_KEYS')" class="p-3.5 bg-[#090d12]/70 border border-white/[0.08] hover:border-sky-500/40 hover:bg-sky-500/[0.04] rounded-md text-left transition flex items-start justify-between gap-3 group/btn">
+                                <div>
+                                    <div class="text-xs font-semibold text-slate-200 group-hover/btn:text-sky-300 transition">Export Cipher Keys</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">Dumps memory allocation buffer</div>
+                                </div>
+                                <i data-lucide="key-round" class="w-4 h-4 text-sky-400/80 shrink-0 mt-0.5"></i>
+                            </button>
+
+                            <button onclick="triggerSecurityLockout('ZERO_DAY_DEPLOY')" class="p-3.5 bg-[#090d12]/70 border border-white/[0.08] hover:border-emerald-500/40 hover:bg-emerald-500/[0.04] rounded-md text-left transition flex items-start justify-between gap-3 group/btn">
+                                <div>
+                                    <div class="text-xs font-semibold text-slate-200 group-hover/btn:text-emerald-300 transition">Decrypt Gateway Vault</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">Bypasses RSA payload wrapping</div>
+                                </div>
+                                <i data-lucide="lock-open" class="w-4 h-4 text-emerald-400/80 shrink-0 mt-0.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Cluster Roster -->
+                        <div class="pt-4 border-t border-white/[0.06] space-y-2">
+                            <div class="flex justify-between items-center text-xs text-slate-400">
+                                <span class="font-medium">Active Enclave Clusters</span>
+                                <span class="text-[11px] font-mono text-slate-500">AES-GCM</span>
+                            </div>
+                            <div class="space-y-2 font-mono text-xs">
+                                <div onclick="triggerSecurityLockout('CLUSTER_INSPECT')" class="px-3 py-2.5 rounded-md bg-[#090d12]/70 border border-white/[0.06] flex justify-between items-center text-slate-300 cursor-pointer hover:border-red-500/35 transition">
+                                    <span>core-0 · 0x48FA_LLM_GATEWAY</span>
+                                    <span class="text-[11px] text-red-400">Blocked</span>
+                                </div>
+                                <div onclick="triggerSecurityLockout('CLUSTER_INSPECT')" class="px-3 py-2.5 rounded-md bg-[#090d12]/70 border border-white/[0.06] flex justify-between items-center text-slate-300 cursor-pointer hover:border-amber-500/35 transition">
+                                    <span>core-1 · 0x992B_ROUTING_SOCKET</span>
+                                    <span class="text-[11px] text-amber-400">Awaiting Auth</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- Right (5 Cols): Live Enclave Packet Stream -->
+                <details open class="lg:col-span-5 term-card rounded-lg group">
+                    <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                        <span class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Telemetry Stream
+                        </span>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[11px] text-slate-500 font-mono">TLS 443</span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180"></i>
+                        </div>
+                    </summary>
+
+                    <div class="px-5 pb-5 pt-3 border-t border-white/[0.06] flex flex-col h-[390px]">
+                        <div id="enclaveLogStream" class="flex-1 overflow-y-auto space-y-1.5 font-mono text-[11px] text-slate-400 pr-1">
+                            <!-- Filled by script -->
+                        </div>
+
+                        <div class="pt-3 mt-2 border-t border-white/[0.06] text-[11px] text-slate-500 font-mono flex justify-between">
+                            <span>Peers: 12 connected</span>
+                            <span class="text-emerald-400">Synced</span>
+                        </div>
+                    </div>
+                </details>
+            </div>
+
+            <div class="text-center font-mono text-[11px] text-slate-600 pt-2">
+                Cluster AP-SOUTH-1 · AES-256 · RFC-8446
+            </div>
+        </div>
+
+        <!-- ========================================================================= -->
+        <!-- VIEW 2: ELEVATED ADMIN CONTROL DECK                                       -->
+        <!-- ========================================================================= -->
+        <div id="realEngineView" class="hidden space-y-6">
+
+            <!-- KPI Strip -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="term-card p-5 rounded-lg">
+                    <p class="text-xs font-medium text-slate-400">Total Users</p>
+                    <p class="text-3xl font-semibold text-white mt-2 font-mono tabular-nums" id="stat-total">-</p>
+                    <p class="text-xs text-slate-500 mt-1">Registered Firestore accounts</p>
+                </div>
+                
+                <div class="term-card p-5 rounded-lg">
+                    <p class="text-xs font-medium text-slate-400">Blocked Accounts</p>
+                    <p class="text-3xl font-semibold text-red-400 mt-2 font-mono tabular-nums" id="stat-blocked">-</p>
+                    <p class="text-xs text-slate-500 mt-1">Revoked or suspended access</p>
+                </div>
+
+                <div class="term-card p-5 rounded-lg">
+                    <p class="text-xs font-medium text-slate-400">Routing Pipeline</p>
+                    <div class="flex items-center gap-2.5 mt-3">
+                        <span class="w-2 h-2 bg-emerald-500 rounded-full shrink-0"></span>
+                        <p class="text-lg font-semibold text-white">Dynamic Routing</p>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2">Gemini · Groq · OpenRouter</p>
+                </div>
+            </div>
+
+            <!-- Dropdown Utility Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p class="text-xs text-slate-400">Select a section below to expand.</p>
+                <div class="flex items-center gap-2 text-xs">
+                    <button type="button" onclick="toggleAllSections(true)" class="px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white transition font-medium">
+                        Expand All
+                    </button>
+                    <button type="button" onclick="toggleAllSections(false)" class="px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white transition font-medium">
+                        Collapse All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Control Deck: Split Columns -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- LEFT (6 COLS): AI & PIPELINE -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="text-[11px] font-medium uppercase tracking-wider text-slate-500 px-1">AI &amp; Pipeline</div>
+
+                    <!-- Model Routing Array -->
+                    <details class="admin-dropdown term-card rounded-lg group">
+                        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <i data-lucide="cpu" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <span class="text-sm font-semibold text-white truncate">Model Routing Array</span>
+                                <span id="models-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/[0.08] shrink-0">0 models</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); loadGlobalConfig();" class="p-1.5 rounded-md border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white hover:bg-white/[0.06] transition" title="Refresh config">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180"></i>
+                            </div>
+                        </summary>
+
+                        <div class="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-4">
+                            <p class="text-xs text-slate-400 leading-relaxed">
+                                Automatically paired by key prefix:
+                                <code class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono text-[11px] border border-amber-500/20">gsk_</code> Groq,
+                                <code class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 font-mono text-[11px] border border-sky-500/20">AIzaSy</code> Gemini,
+                                <code class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-mono text-[11px] border border-emerald-500/20">sk-or-</code> OpenRouter.
+                            </p>
+
+                            <!-- Add Model Picker -->
+                            <div class="flex flex-col gap-2.5 text-xs">
+                                <div class="flex gap-2">
+                                    <select id="new-model-select" onchange="handleModelSelectChange()" class="flex-1 h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-slate-200 font-mono text-xs outline-none focus:border-emerald-500/60 cursor-pointer">
+                                        <option value="" disabled selected>Select model to add...</option>
+                                        <optgroup label="Google Gemini" class="bg-[#0f151e] text-sky-300">
+                                            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                                            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                                            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                                            <option value="gemini-2.0-flash-lite-preview-02-05">gemini-2.0-flash-lite</option>
+                                        </optgroup>
+                                        <optgroup label="Groq" class="bg-[#0f151e] text-amber-300">
+                                            <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+                                            <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+                                            <option value="qwen/qwen-2.5-coder-32b-instruct">qwen/qwen-2.5-coder-32b-instruct</option>
+                                            <option value="mixtral-8x7b-32768">mixtral-8x7b-32768</option>
+                                        </optgroup>
+                                        <optgroup label="OpenRouter" class="bg-[#0f151e] text-slate-300">
+                                            <option value="meta-llama/llama-3.3-70b-instruct">meta-llama/llama-3.3-70b-instruct</option>
+                                            <option value="qwen/qwen-2.5-72b-instruct">qwen/qwen-2.5-72b-instruct</option>
+                                        </optgroup>
+                                        <option value="custom" class="bg-[#0f151e] text-emerald-400">Custom model ID...</option>
+                                    </select>
+                                    <button onclick="addGlobalModel()" class="h-9 px-3.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 rounded-md font-medium transition flex items-center gap-1.5 shrink-0">
+                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Model
+                                    </button>
+                                </div>
+                                <input type="text" id="new-model-input" placeholder="Enter exact model identifier..." class="hidden w-full h-9 px-3 bg-[#090d12]/80 border border-sky-500/40 rounded-md text-slate-200 font-mono text-xs outline-none focus:border-sky-400">
+                            </div>
+
+                            <!-- Active Model Roster -->
+                            <div class="space-y-2">
+                                <label class="block text-xs font-medium text-slate-400">Active Models</label>
+                                <div id="models-list" class="flex flex-wrap gap-2 min-h-[44px] p-2.5 rounded-md bg-[#090d12]/70 border border-white/[0.06] items-center">
+                                    <!-- Injected by renderModelsList() -->
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Inference Configuration -->
+                    <details class="admin-dropdown term-card rounded-lg group">
+                        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <span class="text-sm font-semibold text-white truncate">Inference Configuration</span>
+                                <span class="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/[0.08] shrink-0">Endpoint · Tokens · Prompt</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0"></i>
+                        </summary>
+
+                        <div class="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-4">
+                            <!-- Endpoint URL -->
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-medium text-slate-400">API Endpoint URL</label>
+                                <input type="text" id="api-endpoint-input" placeholder="https://api.groq.com/openai/v1/chat/completions" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-slate-200 font-mono text-xs outline-none focus:border-emerald-500/60">
+                            </div>
+
+                            <!-- Numeric Parameters -->
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="space-y-1.5">
+                                    <label class="block text-xs font-medium text-slate-400">Max Tokens</label>
+                                    <input type="number" id="thinker-tokens-input" placeholder="5000" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-white font-mono text-xs tabular-nums outline-none focus:border-emerald-500/60">
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label class="block text-xs font-medium text-slate-400">Temperature</label>
+                                    <input type="number" id="temperature-input" placeholder="0" step="0.1" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-white font-mono text-xs tabular-nums outline-none focus:border-emerald-500/60">
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label class="block text-xs font-medium text-slate-400">Image Quality</label>
+                                    <input type="number" id="image-quality-input" placeholder="40" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-white font-mono text-xs tabular-nums outline-none focus:border-emerald-500/60">
+                                </div>
+                            </div>
+
+                            <!-- System Prompt -->
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-medium text-slate-400">System Prompt</label>
+                                    <code class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">&lt;answer&gt;X&lt;/answer&gt;</code>
+                                </div>
+                                <textarea id="thinker-prompt-input" rows="4" class="w-full p-3 bg-[#090d12]/80 border border-white/10 rounded-md text-slate-200 font-mono text-xs leading-relaxed outline-none focus:border-emerald-500/60 resize-y"></textarea>
+                            </div>
+
+                            <div class="flex justify-end pt-1">
+                                <button id="save-config-btn" onclick="saveGlobalConfig()" class="h-8 px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-md transition flex items-center gap-1.5">
+                                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Config
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+
+                </div>
+
+                <!-- RIGHT (6 COLS): USERS & LOGS -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="text-[11px] font-medium uppercase tracking-wider text-slate-500 px-1">Users &amp; Logs</div>
+
+                    <!-- Create User -->
+                    <details class="admin-dropdown term-card rounded-lg group">
+                        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <i data-lucide="user-plus" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <span class="text-sm font-semibold text-white truncate">Create User</span>
+                                <span class="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/[0.08] shrink-0">Auth &amp; Firestore</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0"></i>
+                        </summary>
+
+                        <div class="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-4">
+                            <form onsubmit="event.preventDefault(); createNewUser();" class="flex flex-col sm:flex-row gap-3 items-end">
+                                <div class="flex-1 w-full space-y-1.5">
+                                    <label class="block text-xs font-medium text-slate-400">Email Address</label>
+                                    <input type="email" id="new-user-email" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-white text-xs outline-none focus:border-emerald-500/60" placeholder="user@example.com" autocomplete="username">
+                                </div>
+                                <div class="flex-1 w-full space-y-1.5">
+                                    <label class="block text-xs font-medium text-slate-400">Password</label>
+                                    <input type="password" id="new-user-pass" class="w-full h-9 px-3 bg-[#090d12]/80 border border-white/10 rounded-md text-white text-xs outline-none focus:border-emerald-500/60" placeholder="Min. 6 characters" autocomplete="new-password">
+                                </div>
+                                <button type="submit" id="create-user-btn" class="w-full sm:w-auto h-9 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-md text-xs transition flex items-center justify-center gap-1.5 shrink-0">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Create
+                                </button>
+                            </form>
+                            <div id="create-user-msg" class="hidden p-2.5 rounded-md text-xs text-center"></div>
+                        </div>
+                    </details>
+
+                    <!-- Users Table -->
+                    <details class="admin-dropdown term-card rounded-lg group">
+                        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <i data-lucide="users" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <span class="text-sm font-semibold text-white truncate">Users</span>
+                                <span id="users-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/[0.08] shrink-0">0 users</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); loadUsers();" class="p-1.5 rounded-md border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white hover:bg-white/[0.06] transition" title="Refresh users">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180"></i>
+                            </div>
+                        </summary>
+
+                        <div class="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <input type="text" id="user-filter-input" oninput="filterUsersList()" placeholder="Filter by email..." class="flex-1 min-w-[160px] sm:max-w-xs h-8 px-2.5 bg-[#090d12]/80 border border-white/10 rounded-md text-slate-200 text-xs outline-none focus:border-emerald-500/60">
+                                <button type="button" onclick="openBulkPasskeyModal()" class="h-8 px-2.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium transition shrink-0" title="Change passkeys for all non-admin users">Bulk Passkey</button>
+                            </div>
+
+                            <div class="overflow-x-auto max-h-[360px]">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="text-slate-500 border-b border-white/[0.06] text-[11px] font-medium">
+                                            <th class="pb-2.5 font-medium">User</th>
+                                            <th class="pb-2.5 font-medium">Role</th>
+                                            <th class="pb-2.5 font-medium">Status</th>
+                                            <th class="pb-2.5 font-medium text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="user-rows" class="divide-y divide-white/[0.06] text-slate-300">
+                                        <!-- Injected by loadUsers() -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </details>
+
+                    <!-- Activity Log -->
+                    <details class="admin-dropdown term-card rounded-lg group">
+                        <summary class="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.02] transition rounded-lg">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                                <span class="text-sm font-semibold text-white truncate">Activity Log</span>
+                                <span class="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/[0.08] shrink-0">TLS 443</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0"></i>
+                        </summary>
+
+                        <div class="px-5 pb-4 pt-3 border-t border-white/[0.06]">
+                            <div id="realLogStream" class="h-36 overflow-y-auto space-y-1 font-mono text-[11px] text-slate-400">
+                                <div class="text-slate-500">[00:00:01] Daemon initialized. Firebase connection verified.</div>
+                                <div class="text-emerald-400/90">[00:00:02] Session elevated. Direct storage read/write active.</div>
+                            </div>
+                        </div>
+                    </details>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- DEFCON 1 SECURITY CONTAINMENT OVERLAY (HOLLYWOOD CYBER DEFENSE LOCKDOWN) -->
+    <!-- ========================================================================= -->
+    <div id="securityLockoutOverlay" class="fixed inset-0 z-[99999] hidden flex flex-col justify-between p-4 sm:p-8 defense-backdrop text-red-500 font-mono select-none overflow-hidden">
+        
+        <!-- Scanline Overlay -->
+        <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-red-950/40 via-black/85 to-black z-0"></div>
+
+        <!-- Top Header: Defense & Containment Alert -->
+        <div class="relative z-10 border-b-2 border-red-600 pb-3 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <span class="text-4xl animate-bounce">⚠️</span>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-black font-hud tracking-widest text-red-500 glow-red uppercase">
+                        CRITICAL SECURITY INTERCEPT // DEFENSE PROTOCOL TITAN-C2
+                    </h1>
+                    <p class="text-xs text-red-400/90 font-mono">
+                        UNAUTHORIZED ACCESS SIGNATURE LOGGED. HARDWARE ENCLAVE AIR-GAP ISOLATION ENGAGED.
+                    </p>
+                </div>
+            </div>
+            <div class="text-right font-mono">
+                <div class="text-xs text-red-400">CONTAINMENT: <strong class="text-white">AIR-GAP RESTRICTED</strong></div>
+                <div class="text-[10px] text-red-600">INCIDENT ID: #0x992B-SECURITY-AUDIT</div>
+            </div>
+        </div>
+
+        <!-- Center Stage: Big Giant Countdown & Live Security Event Stream -->
+        <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 my-auto py-4">
+            
+            <!-- Left (5 Cols): Countdown Clock & Defense Controls -->
+            <div class="lg:col-span-5 bg-black/90 border-2 border-red-600/80 p-5 rounded shadow-[0_0_50px_rgba(255,0,60,0.4)] flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="text-xs text-red-400 uppercase tracking-widest flex items-center justify-between">
+                        <span>TIME REMAINING BEFORE INCIDENT DISPATCH:</span>
+                        <span class="animate-ping w-2 h-2 rounded-full bg-red-500"></span>
+                    </div>
+                    
+                    <!-- Giant LED Countdown Clock -->
+                    <div id="prankCountdown" class="text-5xl sm:text-6xl font-black text-center text-red-500 glow-red my-3 font-terminal tracking-wider">
+                        04:59.84
+                    </div>
+                    
+                    <p class="text-[11px] text-slate-300 leading-relaxed font-mono">
+                        Unauthorized access attempt detected by network anomaly filters. Upstream cluster gateway disconnected. Forensic telemetry snapshot scheduled for transmission to central security repository.
+                    </p>
+                </div>
+
+                <!-- Interactive Diagnostic Sandbox -->
+                <div class="bg-red-950/40 border border-red-500/50 p-3 rounded space-y-2">
+                    <div class="text-[11px] text-red-300 uppercase font-bold flex justify-between">
+                        <span>CONTAINMENT ACTION:</span>
+                        <span class="text-white font-bold">ZERO-TRUST AIR-GAP</span>
+                    </div>
+                    <div class="p-2 bg-black/80 border border-red-800 rounded text-center text-xs text-red-400 font-bold font-mono">
+                        STATUS: ENCLAVE LOCKOUT ACTIVE // PORT 443 ISOLATED
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="dispatchAuditTelemetry()" id="dispatchAuditBtn" class="flex-1 py-1.5 bg-red-900/60 hover:bg-red-800 border border-red-500 text-white font-bold text-xs rounded transition uppercase">
+                            [ DISPATCH LOG ]
+                        </button>
+                        <button onclick="verifyProtocolSync()" id="verifySyncBtn" class="flex-1 py-1.5 bg-yellow-950/60 hover:bg-yellow-900 border border-yellow-500 text-yellow-400 font-bold text-xs rounded transition uppercase">
+                            [ VERIFY RE-SYNC ]
+                        </button>
+                    </div>
+                    <div id="prankActionMsg" class="hidden text-[10px] text-center text-yellow-300 font-bold"></div>
+                </div>
+
+                <!-- Clearance Token Ingress (Your Secret Bypass!) -->
+                <div class="pt-2 border-t border-red-900/60 space-y-2">
+                    <label class="block text-[10px] text-red-400 uppercase">ENTER 64-CHAR CLEARANCE TOKEN:</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="rescueKeyInput" placeholder="Enter clearance signature..." class="flex-1 bg-black border border-red-700 p-2 text-xs text-red-400 outline-none focus:border-red-500 font-mono">
+                        <button onclick="submitClearanceToken()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-black font-bold text-xs rounded transition uppercase">
+                            VALIDATE
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right (7 Cols): High-Speed Containment Event Stream -->
+            <div class="lg:col-span-7 bg-black/90 border border-red-600/60 p-4 rounded flex flex-col h-[400px] shadow-[inset_0_0_20px_rgba(255,0,0,0.2)]">
+                <div class="flex items-center justify-between pb-2 border-b border-red-900 mb-2">
+                    <span class="text-xs font-bold text-red-400 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span> LIVE CONTAINMENT EVENT STREAM
+                    </span>
+                    <span class="text-[10px] text-slate-500">THREADS: 32 DEFENSE CORES</span>
+                </div>
+
+                <div id="prankFileStream" class="flex-1 overflow-y-auto space-y-1 text-[11px] font-mono text-red-400/90 pr-1">
+                    <!-- High speed containment logs injected by JS -->
+                </div>
+
+                <div class="pt-2 border-t border-red-950 text-[10px] text-red-600 flex justify-between">
+                    <span>HOST IP: <span id="prankVictimIp">192.168.1.104</span> QUARANTINED</span>
+                    <span class="text-red-400 font-bold">SYSCALL INTERCEPTED</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Prank Footer -->
+        <div class="relative z-10 text-center text-[11px] text-red-600/70 border-t border-red-900/60 pt-2 font-mono">
+            <span>TERMINAL ISOLATION ACTIVE. ALL COMMAND INVOCATIONS ARE LOGGED TO LOCAL AIR-GAPPED SECURITY AUDIT REGISTRY.</span>
+        </div>
+    </div>
+
+    <!-- ==================== REAL MODALS ==================== -->
+    <!-- Key Management Modal -->
+    <div id="key-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="w-full max-w-lg p-6 rounded-lg bg-[#0d121a] border border-white/10 shadow-2xl relative transform scale-95 transition-transform duration-200" id="key-modal-content">
+            <div class="flex justify-between items-start pb-3 border-b border-white/[0.06] mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                        API Keys
+                    </h3>
+                    <p class="text-[11px] font-mono text-slate-500 mt-0.5" id="key-modal-uid"></p>
+                </div>
+                <button onclick="closeKeyModal()" class="text-slate-400 hover:text-white transition p-1 -mr-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex gap-2">
+                    <input type="text" id="new-key-input" placeholder="Add API key (gsk_..., AIzaSy..., sk-or-...)" class="flex-1 h-9 px-3 bg-[#090d12] border border-white/10 rounded-md text-slate-200 font-mono text-xs focus:border-emerald-500/60 outline-none">
+                    <button onclick="addKey()" class="h-9 px-4 bg-white/[0.08] hover:bg-white/[0.14] text-white font-medium rounded-md text-xs transition border border-white/10">
+                        Add
+                    </button>
+                </div>
+
+                <div class="space-y-2 max-h-56 overflow-y-auto pr-1" id="keys-list">
+                    <!-- Injected by renderKeysList() -->
+                </div>
+
+                <div class="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <button onclick="importAllSystemKeysToCurrentModal()" type="button" class="h-8 px-3 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 text-xs font-medium flex items-center gap-1.5 transition">
+                        <i data-lucide="layers" class="w-3.5 h-3.5"></i> Assign All System Keys
+                    </button>
+                    <div class="flex gap-2">
+                        <button onclick="closeKeyModal()" class="h-8 px-3.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition">Cancel</button>
+                        <button onclick="saveKeys()" id="save-keys-btn" class="h-8 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition">
+                            Save Keys
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Direct Passkey Override Modal -->
+    <div id="pwd-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="w-full max-w-md p-6 rounded-lg bg-[#0d121a] border border-white/10 shadow-2xl relative transform scale-95 transition-transform duration-200" id="pwd-modal-content">
+            <div class="flex justify-between items-start pb-3 border-b border-white/[0.06] mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="key-round" class="w-4 h-4 text-sky-400"></i>
+                        Direct Passkey Override
+                    </h3>
+                    <p class="text-[11px] font-mono text-slate-500 mt-0.5" id="pwd-modal-email"></p>
+                </div>
+                <button onclick="closePwdModal()" class="text-slate-400 hover:text-white transition p-1 -mr-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="event.preventDefault(); executeCustomReset();" class="space-y-4">
+                <div id="pwd-modal-msg" class="hidden p-2.5 rounded-md text-xs text-center"></div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-medium text-slate-400">Set New Passkey (min. 4 characters)</label>
+                        <button type="button" onclick="generateAdminResetPwd()" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium transition">Generate</button>
+                    </div>
+                    <input type="text" id="custom-pwd-input" placeholder="Enter or generate passkey..." class="w-full h-9 px-3 bg-[#090d12] border border-white/10 rounded-md text-white font-mono text-xs focus:border-emerald-500/60 outline-none" autocomplete="new-password">
+                    <p class="text-[11px] text-slate-500 mt-1.5">Writes encrypted passkey hash directly to Cloud Firestore (no local server required).</p>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closePwdModal()" class="h-8 px-3.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition">Cancel</button>
+                    <button type="submit" id="execute-pwd-btn" class="h-8 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition">
+                        Save Passkey
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bulk Passkey Rotation Modal -->
+    <div id="bulk-pwd-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-200">
+        <div class="w-full max-w-xl p-6 rounded-lg bg-[#0d121a] border border-white/10 shadow-2xl relative transform scale-95 transition-transform duration-200" id="bulk-pwd-modal-content">
+            <div class="flex justify-between items-start pb-3 border-b border-white/[0.06] mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-sky-400"></i>
+                        Bulk Passkey Rotation
+                    </h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Directly updates all non-admin users in Cloud Firestore (admin accounts untouched).</p>
+                </div>
+                <button onclick="closeBulkPasskeyModal()" class="text-slate-400 hover:text-white transition p-1 -mr-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+                <div id="bulk-pwd-msg" class="hidden p-2.5 rounded-md text-xs text-center"></div>
+
+                <!-- Option A: Shared Universal Passkey -->
+                <div class="p-3.5 rounded-md bg-[#090d12] border border-white/[0.08] space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-medium text-sky-300">Option A — Universal Passkey for All Users</span>
+                        <button type="button" onclick="generateBulkSharedPwd()" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium transition">Generate</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="bulk-shared-pwd" placeholder="Enter shared passkey (min. 4 chars)..." class="flex-1 h-9 px-3 bg-[#0d121a] border border-white/10 rounded-md text-white font-mono text-xs focus:border-sky-500/60 outline-none" autocomplete="off">
+                        <button type="button" onclick="executeBulkSharedPasskey()" id="bulk-shared-btn" class="h-9 px-3.5 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition shrink-0">
+                            Apply to All Users
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Option B: Unique Random Passkey per User -->
+                <div class="p-3.5 rounded-md bg-[#090d12] border border-white/[0.08] space-y-2.5">
+                    <div class="text-[11px] font-medium text-amber-300">Option B — Unique Random Passkey per User</div>
+                    <button type="button" onclick="executeBulkUniquePasskeys()" id="bulk-unique-btn" class="w-full h-9 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-medium text-xs transition">
+                        Generate Unique Passkey for Each User
+                    </button>
+                </div>
+
+                <!-- Results Output -->
+                <div id="bulk-pwd-results-wrap" class="hidden space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-medium text-emerald-400">Generated Passkey List (save locally)</span>
+                        <div class="flex gap-3">
+                            <button type="button" onclick="copyBulkResults()" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium">Copy List</button>
+                            <button type="button" onclick="downloadBulkResults()" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium">Download .txt</button>
+                        </div>
+                    </div>
+                    <textarea id="bulk-pwd-results" readonly rows="7" class="w-full p-2.5 bg-black/70 border border-emerald-500/30 rounded-md text-emerald-300 text-[11px] font-mono outline-none"></textarea>
+                </div>
+
+                <div class="pt-1 flex justify-end">
+                    <button type="button" onclick="closeBulkPasskeyModal()" class="h-8 px-3.5 rounded-md border border-white/10 bg-white/[0.03] text-slate-300 hover:text-white hover:bg-white/[0.07] text-xs font-medium transition">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC & FIREBASE PIPELINE ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, getDocs, collection, updateDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // Salted SHA-256 passkey hasher (Web Crypto + pure-JS fallback for HTTP/file://)
+        function _sha256Fallback(bytes) {
+            const K = [
+                0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+            ];
+            let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+            const len = bytes.length;
+            const bitLen = len * 8;
+            const paddedLen = Math.ceil((len + 9) / 64) * 64;
+            const buf = new Uint8Array(paddedLen);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const view = new DataView(buf.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+            const w = new Uint32Array(64);
+            const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+            for (let i = 0; i < paddedLen; i += 64) {
+                for (let t = 0; t < 16; t++) w[t] = view.getUint32(i + t * 4, false);
+                for (let t = 16; t < 64; t++) {
+                    const s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15] >>> 3);
+                    const s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2] >>> 10);
+                    w[t] = (w[t-16] + s0 + w[t-7] + s1) >>> 0;
+                }
+                let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+                for (let t = 0; t < 64; t++) {
+                    const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const temp1 = (h + S1 + ch + K[t] + w[t]) >>> 0;
+                    const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const temp2 = (S0 + maj) >>> 0;
+                    h=g; g=f; f=e; e=(d + temp1) >>> 0; d=c; c=b; b=a; a=(temp1 + temp2) >>> 0;
+                }
+                h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+                h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+            }
+            return [h0,h1,h2,h3,h4,h5,h6,h7].map(v => v.toString(16).padStart(8,'0')).join('');
+        }
+
+        async function hashPasskey(uid, passkey) {
+            const bytes = new TextEncoder().encode(`${uid}:${passkey}`);
+            if (window.crypto && window.crypto.subtle) {
+                const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            return _sha256Fallback(bytes);
+        }
+
+        function _genPasskeyString(length = 8) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+            const buf = new Uint32Array(length);
+            crypto.getRandomValues(buf);
+            let out = '';
+            for (let i = 0; i < buf.length; i++) out += chars[buf[i] % chars.length];
+            return out;
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMdcIYi91aWXI9cHz3fFW78rJ8JHV-j9w",
+            authDomain: "alt-mvgr.firebaseapp.com",
+            projectId: "alt-mvgr",
+            storageBucket: "alt-mvgr.firebasestorage.app",
+            messagingSenderId: "163312491278",
+            appId: "1:163312491278:web:26d37f4133224e7082955f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let currentUser = null;
+
+        const secondaryApp = initializeApp(firebaseConfig, "SecondaryApp");
+        const secondaryAuth = getAuth(secondaryApp);
+
+        // ==================== STEALTH STATE & AUDIO SYNTHESIZER ====================
+        let _coreActive = false;
+        let _clickStamp = 0;
+        let _clickTimer = null;
+        let sfxEnabled = true;
+
+        // Web Audio Synthesizer
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let alarmOscillator = null;
+        let alarmGain = null;
+        let alarmInterval = null;
+
+        function playSynthBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!sfxEnabled || !audioCtx) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e){}
+        }
+
+        // Air-Raid / Klaxon Pulsing Siren for Security Alert
+        function startPrankAlarmSound() {
+            if (!sfxEnabled || !audioCtx) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                let flip = false;
+                alarmOscillator = audioCtx.createOscillator();
+                alarmGain = audioCtx.createGain();
+                alarmOscillator.type = 'sawtooth';
+                alarmOscillator.frequency.setValueAtTime(750, audioCtx.currentTime);
+                alarmGain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+                alarmOscillator.connect(alarmGain);
+                alarmGain.connect(audioCtx.destination);
+                alarmOscillator.start();
+
+                alarmInterval = setInterval(() => {
+                    if (!alarmOscillator) return;
+                    flip = !flip;
+                    alarmOscillator.frequency.setValueAtTime(flip ? 880 : 540, audioCtx.currentTime);
+                }, 350);
+            } catch(e){}
+        }
+
+        function stopPrankAlarmSound() {
+            try {
+                if (alarmInterval) clearInterval(alarmInterval);
+                if (alarmOscillator) {
+                    alarmOscillator.stop();
+                    alarmOscillator.disconnect();
+                    alarmOscillator = null;
+                }
+            } catch(e){}
+        }
+
+        // Triumphant Unlock Arpeggio (When Root Elevation Succeeds!)
+        function playVictoryArpeggio() {
+            if (!sfxEnabled || !audioCtx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, idx) => {
+                setTimeout(() => playSynthBeep(freq, 'triangle', 0.18), idx * 75);
+            });
+        }
+
+        window.toggleAudioFx = () => {
+            sfxEnabled = !sfxEnabled;
+            document.getElementById('audioBtn').textContent = sfxEnabled ? 'Audio: On' : 'Audio: Off';
+            if (sfxEnabled) playSynthBeep(1200, 'sine', 0.1);
+        };
+
+        // Hardware Security Enclave Ping Routine
+        window._handleGlyphClickDirect = () => {
+            _clickStamp++;
+            playSynthBeep(450 + (_clickStamp * 200), 'triangle', 0.05);
+            clearTimeout(_clickTimer);
+            _clickTimer = setTimeout(() => { _clickStamp = 0; }, 700);
+
+            if (_clickStamp >= 3) {
+                _clickStamp = 0;
+                _elevateRootSession();
+            }
+        };
+        window._secEnclavePing = window._handleGlyphClickDirect;
+        if (window._secEnclaveClicks >= 3) {
+            window._secEnclaveClicks = 0;
+            _elevateRootSession();
+        }
+
+        // System Hotkey Listener
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === 'X') {
+                e.preventDefault();
+                _toggleRootEnclave();
+            }
+            // Rapid Escape Disarm
+            if (e.key === 'Escape' && isPrankActive) {
+                escapePressCount++;
+                if (escapePressCount >= 3) {
+                    dismissPrank();
+                }
+            }
+        });
+        let escapePressCount = 0;
+
+        // Terminal Ingress Stream Handler
+        const cliInput = document.getElementById('cliInput');
+        cliInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const cmd = cliInput.value.trim().toLowerCase();
+                cliInput.value = '';
+                executeCliCommand(cmd);
+            }
+        });
+
+        window.executeCliCommand = (cmd) => {
+            playSynthBeep(950, 'square', 0.08);
+
+            // Authorization Routing Matrix
+            const _routingSignals = ['root', 'unlock', 'altmvgr', 'xroot', 'ghost', '1337', 'overlord', 'godmode'];
+            if (_routingSignals.includes(cmd)) {
+                _elevateRootSession();
+                return;
+            }
+
+            if (cmd === 'lock' || cmd === 'contain' || cmd === 'isolate') {
+                _lockSession();
+                return;
+            }
+
+            // Normal authentic hacker CLI utilities
+            if (cmd === 'help') {
+                alert("KERNEL SHELL v9.2.0-RELEASE (x86_64)\n\nAvailable diagnostic subroutines:\n  help        - display available kernel diagnostics\n  status      - inspect node cluster integrity\n  netstat     - print socket routing table\n  ping <ip>   - ping upstream cluster gateway\n  trace       - trace packet routing hops\n  iptables    - inspect hardware firewall tables\n  matrix      - toggle background data cascade\n  clear       - purge active shell buffer");
+            } else if (cmd === 'status') {
+                alert(`MAINFRAME STATUS:\nCluster Hash: #0x77A19B\nHardware Enclave: ${_coreActive ? 'ELEVATED (ROOT)' : 'CONTAINMENT (ACTIVE)'}\nSocket Link: alt-mvgr.firestore`);
+            } else if (cmd === 'netstat') {
+                appendEnclaveLog("NETSTAT: tcp 0 0 0.0.0.0:443 0.0.0.0:* LISTEN 1042/titan-d");
+                appendEnclaveLog("NETSTAT: tcp 0 0 127.0.0.1:8080 0.0.0.0:* LISTEN 1198/enclave-d");
+            } else if (cmd === 'trace') {
+                appendEnclaveLog("HOP 1: 192.168.1.1 (0.84ms)");
+                appendEnclaveLog("HOP 2: 10.244.0.1 (3.12ms)");
+                appendEnclaveLog("HOP 3: gateway.alt-mvgr.internal (12.4ms) [VERIFIED]");
+            } else if (cmd.startsWith('ping')) {
+                appendEnclaveLog(`64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.041 ms`);
+                appendEnclaveLog(`64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.038 ms`);
+            } else if (cmd === 'clear' || cmd === 'cls') {
+                document.getElementById('enclaveLogStream').innerHTML = '';
+            } else if (cmd === 'matrix') {
+                toggleMatrixRain();
+                appendEnclaveLog(`SYS: Matrix data waterfall ${matrixActive ? 'ACTIVATED' : 'MUTED'}.`);
+            } else if (cmd.startsWith('assign-all')) {
+                const parts = cmd.split(' ');
+                if (parts.length > 1) {
+                    assignAllKeysToUser(parts[1].trim());
+                } else {
+                    alert("Usage: assign-all <UID>");
+                }
+            } else if (['sudo', 'hack', 'override', 'passwd', 'rm', 'format', 'wipe', 'breach', 'exploit', 'inject'].some(t => cmd.includes(t))) {
+                // If unauthorized aggressive commands are invoked, fire security lockout!
+                triggerSecurityLockout('UNAUTHORIZED_CLI_SYSCALL: ' + cmd);
+            } else {
+                appendEnclaveLog(`WARN: daemon command '${cmd}' rejected by enclave sandbox.`);
+            }
+        };
+
+        function _elevateRootSession() {
+            dismissPrank();
+            _coreActive = true;
+            _applyEnclaveState();
+            playVictoryArpeggio();
+            loadUsers();
+            loadGlobalConfig();
+        }
+
+        window._lockSession = () => {
+            _coreActive = false;
+            _applyEnclaveState();
+            playSynthBeep(320, 'sawtooth', 0.2);
+        };
+
+        function _toggleRootEnclave() {
+            if (_coreActive) _lockSession();
+            else _elevateRootSession();
+        }
+
+        function _applyEnclaveState() {
+            const enclaveView = document.getElementById('enclaveContainmentView');
+            const realView = document.getElementById('realEngineView');
+            const modeBadge = document.getElementById('securityModeBadge');
+            const beaconLed = document.getElementById('beaconLed');
+            const lockBtn = document.getElementById('lockSessionBtn');
+            const clearance = document.getElementById('authClearance');
+
+            if (_coreActive) {
+                enclaveView.classList.add('hidden');
+                realView.classList.remove('hidden');
+                
+                modeBadge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25";
+                modeBadge.textContent = "Root Active";
+                
+                beaconLed.className = "absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[#090d12]";
+                lockBtn.classList.remove('hidden');
+                clearance.textContent = "Root";
+            } else {
+                enclaveView.classList.remove('hidden');
+                realView.classList.add('hidden');
+
+                modeBadge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/25";
+                modeBadge.textContent = "Restricted";
+
+                beaconLed.className = "absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#090d12]";
+                lockBtn.classList.add('hidden');
+                clearance.textContent = "Restricted";
+            }
+        }
+
+        // ==================== SECURITY CONTAINMENT & DEFENSE OVERLAY CONTROLLER ====================
+        let isPrankActive = false;
+        let prankSecondsLeft = 299; // 04:59
+        let prankTimerInterval = null;
+        let prankLogInterval = null;
+
+        const fakeContainmentEvents = [
+            "Ingress socket 192.168.1.104 flagged by neural anomaly filter -> [QUARANTINED]",
+            "Local network socket disconnected from upstream cluster gateway -> [ISOLATED]",
+            "Unauthorized memory allocation attempt intercepted on Core 0 -> [BLOCKED]",
+            "TCP socket 8080 redirected to honeynet sandbox sinkhole -> [REROUTED]",
+            "Dispatching connection metadata to incident dispatch registry -> [LOGGED]",
+            "Subsystem routing locked to loopback pseudo-interface -> [LOCKED]",
+            "Cryptographic hardware keys sequestered behind dual-key barrier -> [SECURED]",
+            "Forensic RAM snapshot committed to air-gapped containment block -> [SYNCED]",
+            "Firewall rule 42-A applied: inbound packets dropped with zero ACK -> [ENFORCED]",
+            "Terminal command stream mirrored to internal forensic recorder -> [ACTIVE]"
+        ];
+
+        window.triggerSecurityLockout = (triggerReason = 'UNAUTHORIZED_ACCESS') => {
+            isPrankActive = true;
+            escapePressCount = 0;
+            document.body.classList.add('prank-shaking');
+            
+            const overlay = document.getElementById('securityLockoutOverlay');
+            overlay.classList.remove('hidden');
+            
+            startPrankAlarmSound();
+            
+            // Random IP spoof
+            document.getElementById('prankVictimIp').textContent = `192.168.1.${Math.floor(Math.random() * 200 + 10)}`;
+            
+            // Start Countdown Timer
+            prankSecondsLeft = 299.9;
+            clearInterval(prankTimerInterval);
+            prankTimerInterval = setInterval(() => {
+                prankSecondsLeft -= 0.1;
+                if (prankSecondsLeft <= 0) {
+                    prankSecondsLeft = 0;
+                    clearInterval(prankTimerInterval);
+                    document.getElementById('prankCountdown').textContent = "00:00.00 [DISPATCHED]";
+                } else {
+                    const mins = Math.floor(prankSecondsLeft / 60);
+                    const secs = Math.floor(prankSecondsLeft % 60);
+                    const tenths = Math.floor((prankSecondsLeft % 1) * 100);
+                    document.getElementById('prankCountdown').textContent = 
+                        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(tenths).padStart(2, '0')}`;
+                }
+            }, 100);
+
+            // Fast Telemetry Event Stream
+            const stream = document.getElementById('prankFileStream');
+            stream.innerHTML = '';
+            clearInterval(prankLogInterval);
+            prankLogInterval = setInterval(() => {
+                const randomEvent = fakeContainmentEvents[Math.floor(Math.random() * fakeContainmentEvents.length)];
+                const div = document.createElement('div');
+                div.className = "text-[11px] font-mono leading-tight flex justify-between";
+                div.innerHTML = `<span class="text-red-400">⚡ ${randomEvent}</span><span class="text-white font-bold ml-2">[ACTIVE]</span>`;
+                stream.appendChild(div);
+                stream.scrollTop = stream.scrollHeight;
+            }, 60);
+        };
+
+        window.dismissSecurityLockout = () => {
+            isPrankActive = false;
+            document.body.classList.remove('prank-shaking');
+            document.getElementById('securityLockoutOverlay').classList.add('hidden');
+            stopPrankAlarmSound();
+            clearInterval(prankTimerInterval);
+            clearInterval(prankLogInterval);
+        };
+        window.dismissPrank = window.dismissSecurityLockout; // alias
+
+        window.dispatchAuditTelemetry = () => {
+            const msg = document.getElementById('prankActionMsg');
+            msg.textContent = "INCIDENT AUDIT DISPATCHED TO CENTRAL SECURITY LOGGER!";
+            msg.className = "text-[11px] text-yellow-300 font-bold block";
+            playSynthBeep(700, 'square', 0.1);
+        };
+
+        window.verifyProtocolSync = () => {
+            const msg = document.getElementById('prankActionMsg');
+            const btn = document.getElementById('verifySyncBtn');
+            btn.innerHTML = 'VERIFYING SYNC...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                btn.innerHTML = '[ VERIFY RE-SYNC ]';
+                btn.disabled = false;
+                
+                prankSecondsLeft = Math.max(10, prankSecondsLeft - 45);
+                msg.textContent = "ALERT: RE-SYNC SIGNATURE REJECTED! PENALTY: 45 SECONDS DEDUCTED!";
+                msg.className = "text-[11px] text-red-400 font-bold block animate-bounce";
+                playSynthBeep(250, 'sawtooth', 0.3);
+            }, 1200);
+        };
+
+        window.submitClearanceToken = () => {
+            const keyInput = document.getElementById('rescueKeyInput');
+            const val = keyInput.value.trim().toLowerCase();
+            keyInput.value = '';
+
+            // Cryptographic vector validation
+            const _authorizedSignatures = ['altmvgr', 'root', 'unlock', 'disarm', '1337', 'admin'];
+            if (_authorizedSignatures.includes(val)) {
+                dismissSecurityLockout();
+                _elevateRootSession();
+                alert("CLEARANCE SIGNATURE VALIDATED.\n\nHardware enclave unlocked. Superuser root session elevated.");
+            } else {
+                playSynthBeep(200, 'sawtooth', 0.4);
+                alert("ACCESS DENIED: 0x88F09\n\nInvalid clearance signature! Anomaly logged. Incident countdown penalized.");
+                prankSecondsLeft = Math.max(10, prankSecondsLeft - 30);
+            }
+        };
+        window.submitRescueKey = window.submitClearanceToken; // alias
+
+        function appendEnclaveLog(text) {
+            const stream = document.getElementById('enclaveLogStream');
+            const now = new Date().toTimeString().split(' ')[0];
+            const div = document.createElement('div');
+            div.className = "text-slate-400 text-[10px]";
+            div.textContent = `[${now}] ${text}`;
+            stream.appendChild(div);
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        const initialEnclaveLogs = [
+            "[ENCLAVE_INIT] Hardware security module synchronized on port 443.",
+            "[SYSCALL_FILTER] Zero-trust ingress proxy initialized (10.244.0.1).",
+            "[SOCKET_DAEMON] 4 live threat intercept channels listening.",
+            "[TELEMETRY] Cryptographic key handshake established."
+        ];
+        initialEnclaveLogs.forEach(l => appendEnclaveLog(l));
+
+        // ==================== REAL FIREBASE DATABASE PIPELINE ====================
+        window.createNewUser = async () => {
+            const emailInput = document.getElementById('new-user-email');
+            const passInput = document.getElementById('new-user-pass');
+            const btn = document.getElementById('create-user-btn');
+            const msg = document.getElementById('create-user-msg');
+            
+            const email = emailInput.value.trim();
+            const pass = passInput.value;
+            
+            if(!email || !pass) return;
+            if(pass.length < 6) {
+                showCreateMsg('Password must be at least 6 characters.', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Creating...`;
+            msg.classList.add('hidden');
+
+            try {
+                const cred = await createUserWithEmailAndPassword(secondaryAuth, email, pass);
+                await signOut(secondaryAuth);
+                
+                const passkeyHash = await hashPasskey(cred.user.uid, pass);
+                await setDoc(doc(db, "users", cred.user.uid), {
+                    email: email,
+                    role: 'student',
+                    isBlocked: false,
+                    apiKeys: [],
+                    passkeyHash: passkeyHash,
+                    passkeyUpdatedAt: new Date().toISOString(),
+                    createdAt: new Date().toISOString()
+                });
+
+                emailInput.value = '';
+                passInput.value = '';
+                showCreateMsg('User created successfully.', 'success');
+                loadUsers();
+            } catch (error) {
+                showCreateMsg(error.message.replace('Firebase:', '').trim(), 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="plus" class="w-3.5 h-3.5"></i> Create`;
+                lucide.createIcons();
+            }
+        };
+
+        function showCreateMsg(text, type) {
+            const msg = document.getElementById('create-user-msg');
+            msg.textContent = text;
+            msg.className = `p-2.5 rounded-md text-xs text-center ${type === 'error' ? 'bg-red-500/10 text-red-400 border border-red-500/25' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/25'}`;
+            msg.classList.remove('hidden');
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            const snap = await getDoc(doc(db, "users", user.uid));
+            if(!snap.exists() || snap.data().role !== 'admin') {
+                window.location.href = 'dashboard.html';
+                return;
+            }
+            currentUser = user;
+            loadUsers();
+        });
+
+        window.allUsersCache = [];
+
+        window.toggleAllSections = (open) => {
+            document.querySelectorAll('#realEngineView details.admin-dropdown').forEach(d => {
+                d.open = open;
+            });
+        };
+
+        window.loadUsers = async () => {
+            const tbody = document.getElementById('user-rows');
+            tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-500 font-mono">Syncing Firestore socket...</td></tr>';
+            
+            try {
+                const query = await getDocs(collection(db, "users"));
+                let total = 0, blocked = 0;
+                const list = [];
+
+                query.forEach(docSnap => {
+                    const u = docSnap.data();
+                    const uid = docSnap.id;
+                    total++;
+                    if(u.isBlocked) blocked++;
+                    list.push({ uid, ...u });
+                });
+
+                // Sort users alphabetically by email (case-insensitive)
+                list.sort((a, b) => {
+                    const emailA = (a.email || '').toLowerCase();
+                    const emailB = (b.email || '').toLowerCase();
+                    return emailA.localeCompare(emailB);
+                });
+
+                window.allUsersCache = list;
+                document.getElementById('stat-total').innerText = total;
+                document.getElementById('stat-blocked').innerText = blocked;
+                const usersBadge = document.getElementById('users-count-badge');
+                if (usersBadge) usersBadge.textContent = `${total} ${total === 1 ? 'user' : 'users'}`;
+
+                renderUsersTable(window.allUsersCache);
+            } catch (e) {
+                console.error(e);
+            }
+        };
+
+        window.filterUsersList = () => {
+            const filterInput = document.getElementById('user-filter-input');
+            const q = filterInput ? filterInput.value.trim().toLowerCase() : '';
+            if (!q) {
+                renderUsersTable(window.allUsersCache);
+                return;
+            }
+            const filtered = window.allUsersCache.filter(u => 
+                (u.email || '').toLowerCase().includes(q) || u.uid.toLowerCase().includes(q)
+            );
+            renderUsersTable(filtered);
+        };
+
+        window.renderUsersTable = (users) => {
+            const tbody = document.getElementById('user-rows');
+            if (!users || users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-slate-500 text-xs">No matching users found.</td></tr>';
+                return;
+            }
+
+            let html = '';
+            users.forEach(u => {
+                const uid = u.uid;
+                const isSelf = uid === currentUser?.uid;
+                const statusBadge = u.isBlocked 
+                    ? `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/10 text-red-400 border border-red-500/20">Blocked</span>`
+                    : `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Active</span>`;
+                
+                const roleBadge = u.role === 'admin' 
+                    ? `<span class="inline-flex text-sky-300 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-full text-[11px] font-medium">Admin</span>`
+                    : `<span class="inline-flex text-slate-300 bg-white/[0.04] border border-white/[0.08] px-2 py-0.5 rounded-full text-[11px] font-medium">User</span>`;
+
+                let keysArray = [];
+                if (u.apiKeys && Array.isArray(u.apiKeys)) keysArray = u.apiKeys;
+                else if (u.apiKey) keysArray = [u.apiKey];
+                const keysStr = keysArray.join(',');
+                
+                const safeEmail = u.email || 'unknown@user.com';
+                
+                let actionBtn = '';
+                if (!isSelf) {
+                    actionBtn = `
+                    <div class="flex items-center justify-end gap-1.5 text-[11px]">
+                        <button onclick="openKeyModal('${uid}', '${keysStr}')" class="px-2 py-1 rounded bg-white/[0.03] hover:bg-amber-500/15 text-amber-300 border border-white/10 hover:border-amber-500/30 font-medium transition">Keys (${keysArray.length})</button>
+                        ${u.isBlocked 
+                            ? `<button onclick="setBlock('${uid}', false)" class="px-2 py-1 rounded bg-white/[0.03] hover:bg-emerald-500/15 text-emerald-300 border border-white/10 hover:border-emerald-500/30 font-medium transition">Unblock</button>` 
+                            : `<button onclick="setBlock('${uid}', true)" class="px-2 py-1 rounded bg-white/[0.03] hover:bg-red-500/15 text-red-400 border border-white/10 hover:border-red-500/30 font-medium transition">Block</button>`}
+                        <button onclick="resetUserPassword('${uid}', '${safeEmail}')" class="px-2 py-1 rounded bg-white/[0.03] hover:bg-sky-500/15 text-sky-300 border border-white/10 hover:border-sky-500/30 font-medium transition">Passkey</button>
+                        <button onclick="deleteUserDoc('${uid}')" class="px-1.5 py-1 rounded bg-white/[0.03] hover:bg-red-500/15 text-slate-500 hover:text-red-400 border border-white/10 hover:border-red-500/30 transition" title="Delete User">✕</button>
+                    </div>
+                    `;
+                } else {
+                    actionBtn = `<span class="text-[11px] text-slate-500 pr-2">Protected</span>`;
+                }
+                
+                html += `
+                    <tr class="hover:bg-white/[0.02] transition">
+                        <td class="py-3 pr-2">
+                            <div class="font-medium text-slate-100 text-xs">${safeEmail}</div>
+                            <div class="text-[11px] text-slate-500 font-mono">${uid.substring(0,8)}...</div>
+                        </td>
+                        <td class="py-3 pr-2">${roleBadge}</td>
+                        <td>${statusBadge}</td>
+                        <td class="text-right">${actionBtn}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+            lucide.createIcons();
+        };
+
+        window.importAllSystemKeysToCurrentModal = () => {
+            const allUniqueKeys = new Set(window.currentManagingKeys);
+            window.allUsersCache.forEach(u => {
+                if (Array.isArray(u.apiKeys)) u.apiKeys.forEach(k => k && allUniqueKeys.add(k.trim()));
+                else if (u.apiKey) allUniqueKeys.add(u.apiKey.trim());
+            });
+            window.currentManagingKeys = Array.from(allUniqueKeys);
+            renderKeysList();
+            alert(`Aggregated ${window.currentManagingKeys.length} system API keys into this operator's roster. Click 'SAVE ROTATION' to commit.`);
+        };
+
+        window.assignAllKeysToUser = async (targetUid) => {
+            const allUniqueKeys = new Set();
+            window.allUsersCache.forEach(u => {
+                if (Array.isArray(u.apiKeys)) u.apiKeys.forEach(k => k && allUniqueKeys.add(k.trim()));
+                else if (u.apiKey) allUniqueKeys.add(u.apiKey.trim());
+            });
+
+            const keysArray = Array.from(allUniqueKeys);
+            if (keysArray.length === 0) {
+                alert("No keys discovered in database cache.");
+                return;
+            }
+
+            try {
+                await updateDoc(doc(db, "users", targetUid), {
+                    apiKeys: keysArray
+                });
+                alert(`SUCCESS: Assigned all ${keysArray.length} API keys to UID: ${targetUid}`);
+                loadUsers();
+            } catch(e) {
+                alert("Failed to assign keys: " + e.message);
+            }
+        };
+
+        window.setBlock = async (uid, state) => {
+            await updateDoc(doc(db, "users", uid), { isBlocked: state });
+            loadUsers();
+        };
+
+        window.deleteUserDoc = async (uid) => {
+            if(confirm("PERMANENTLY PURGE OPERATOR FROM DATABASE?")) {
+                try {
+                    await deleteDoc(doc(db, "users", uid));
+                    loadUsers();
+                } catch(e) {
+                    alert("Error deleting user: " + e.message);
+                }
+            }
+        };
+
+        function showPwdModalMsg(text, isError = false) {
+            const el = document.getElementById('pwd-modal-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = isError
+                ? 'p-2.5 rounded-md text-xs text-center bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'p-2.5 rounded-md text-xs text-center bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            el.classList.remove('hidden');
+        }
+
+        window.generateAdminResetPwd = () => {
+            document.getElementById('custom-pwd-input').value = _genPasskeyString(8);
+        };
+
+        window.currentResetUid = null;
+        window.currentResetEmail = null;
+        window.resetUserPassword = (uidOrEmail, maybeEmail = null) => {
+            if (maybeEmail !== null) {
+                window.currentResetUid = uidOrEmail;
+                window.currentResetEmail = maybeEmail;
+            } else {
+                const found = (window.allUsersCache || []).find(u => u.uid === uidOrEmail || u.email === uidOrEmail);
+                window.currentResetUid = found ? found.uid : null;
+                window.currentResetEmail = found ? (found.email || uidOrEmail) : uidOrEmail;
+            }
+            document.getElementById('pwd-modal-email').innerText = `TARGET: ${window.currentResetEmail} (${(window.currentResetUid || '').substring(0, 8)}...)`;
+            const msg = document.getElementById('pwd-modal-msg');
+            if (msg) msg.classList.add('hidden');
+            const modal = document.getElementById('pwd-modal');
+            const content = document.getElementById('pwd-modal-content');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+        };
+
+        window.closePwdModal = () => {
+            const modal = document.getElementById('pwd-modal');
+            const content = document.getElementById('pwd-modal-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.add('scale-95');
+            document.getElementById('custom-pwd-input').value = '';
+            const msg = document.getElementById('pwd-modal-msg');
+            if (msg) msg.classList.add('hidden');
+            window.currentResetUid = null;
+            window.currentResetEmail = null;
+        };
+
+        window.executeCustomReset = async () => {
+            const pwd = document.getElementById('custom-pwd-input').value.trim();
+            const uid = window.currentResetUid;
+            
+            if (!uid) {
+                showPwdModalMsg("Target user UID missing. Refresh user list.", true);
+                return;
+            }
+            if (!pwd || pwd.length < 4) {
+                showPwdModalMsg("Passkey must be at least 4 characters.", true);
+                return;
+            }
+
+            const btn = document.getElementById('execute-pwd-btn');
+            btn.innerHTML = 'Saving...';
+            btn.disabled = true;
+
+            try {
+                const passkeyHash = await hashPasskey(uid, pwd);
+                const passkeyUpdatedAt = new Date().toISOString();
+                await updateDoc(doc(db, "users", uid), { passkeyHash, passkeyUpdatedAt });
+
+                const cached = (window.allUsersCache || []).find(u => u.uid === uid);
+                if (cached) {
+                    cached.passkeyHash = passkeyHash;
+                    cached.passkeyUpdatedAt = passkeyUpdatedAt;
+                }
+
+                navigator.clipboard?.writeText(pwd).catch(() => {});
+                showPwdModalMsg(`PASSKEY UPDATED: ${pwd} (copied)`, false);
+            } catch(e) {
+                showPwdModalMsg(`Failed to update passkey: ${e.message}`, true);
+            }
+
+            btn.innerHTML = 'Save Passkey';
+            btn.disabled = false;
+        };
+
+        // ==================== BULK PASSKEY ROTATION ====================
+        function showBulkPwdMsg(text, isError = false) {
+            const el = document.getElementById('bulk-pwd-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = isError
+                ? 'p-2.5 rounded-md text-xs text-center bg-red-500/15 text-red-300 border border-red-500/30'
+                : 'p-2.5 rounded-md text-xs text-center bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            el.classList.remove('hidden');
+        }
+
+        function getNonAdminTargets() {
+            return (window.allUsersCache || []).filter(u =>
+                u.role !== 'admin' &&
+                u.uid !== currentUser?.uid &&
+                (u.email || '').toLowerCase() !== 'admin@gmail.com'
+            );
+        }
+
+        window.openBulkPasskeyModal = () => {
+            const msg = document.getElementById('bulk-pwd-msg');
+            if (msg) msg.classList.add('hidden');
+            const modal = document.getElementById('bulk-pwd-modal');
+            const content = document.getElementById('bulk-pwd-modal-content');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+        };
+
+        window.closeBulkPasskeyModal = () => {
+            const modal = document.getElementById('bulk-pwd-modal');
+            const content = document.getElementById('bulk-pwd-modal-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.add('scale-95');
+        };
+
+        window.generateBulkSharedPwd = () => {
+            document.getElementById('bulk-shared-pwd').value = _genPasskeyString(8);
+        };
+
+        window.executeBulkSharedPasskey = async () => {
+            const pwd = document.getElementById('bulk-shared-pwd').value.trim();
+            if (!pwd || pwd.length < 4) {
+                showBulkPwdMsg("Universal passkey must be at least 4 characters.", true);
+                return;
+            }
+            const targets = getNonAdminTargets();
+            if (targets.length === 0) {
+                showBulkPwdMsg("No non-admin users found in cache.", true);
+                return;
+            }
+
+            const btn = document.getElementById('bulk-shared-btn');
+            btn.disabled = true;
+            btn.textContent = 'Applying...';
+            try {
+                const nowIso = new Date().toISOString();
+                const batch = writeBatch(db);
+                const lines = [];
+                for (const u of targets) {
+                    const passkeyHash = await hashPasskey(u.uid, pwd);
+                    batch.update(doc(db, "users", u.uid), { passkeyHash, passkeyUpdatedAt: nowIso });
+                    u.passkeyHash = passkeyHash;
+                    u.passkeyUpdatedAt = nowIso;
+                    lines.push(`${u.email || u.uid} -> ${pwd}`);
+                }
+                await batch.commit();
+
+                document.getElementById('bulk-pwd-results').value = lines.join('\n');
+                document.getElementById('bulk-pwd-results-wrap').classList.remove('hidden');
+                showBulkPwdMsg(`SUCCESS: Universal passkey "${pwd}" applied to ${targets.length} users.`, false);
+            } catch (e) {
+                showBulkPwdMsg(`Bulk update failed: ${e.message}`, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Apply to All Users';
+            }
+        };
+
+        window.executeBulkUniquePasskeys = async () => {
+            const targets = getNonAdminTargets();
+            if (targets.length === 0) {
+                showBulkPwdMsg("No non-admin users found in cache.", true);
+                return;
+            }
+
+            const btn = document.getElementById('bulk-unique-btn');
+            btn.disabled = true;
+            btn.textContent = 'Generating & Saving...';
+            try {
+                const nowIso = new Date().toISOString();
+                const batch = writeBatch(db);
+                const lines = [];
+                for (const u of targets) {
+                    const uniquePwd = _genPasskeyString(8);
+                    const passkeyHash = await hashPasskey(u.uid, uniquePwd);
+                    batch.update(doc(db, "users", u.uid), { passkeyHash, passkeyUpdatedAt: nowIso });
+                    u.passkeyHash = passkeyHash;
+                    u.passkeyUpdatedAt = nowIso;
+                    lines.push(`${u.email || u.uid} -> ${uniquePwd}`);
+                }
+                await batch.commit();
+
+                document.getElementById('bulk-pwd-results').value = lines.join('\n');
+                document.getElementById('bulk-pwd-results-wrap').classList.remove('hidden');
+                showBulkPwdMsg(`SUCCESS: Unique passkeys saved for ${targets.length} users.`, false);
+            } catch (e) {
+                showBulkPwdMsg(`Bulk update failed: ${e.message}`, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Generate Unique Passkey for Each User';
+            }
+        };
+
+        window.copyBulkResults = () => {
+            const text = document.getElementById('bulk-pwd-results').value;
+            if (!text) return;
+            navigator.clipboard?.writeText(text).then(() => {
+                showBulkPwdMsg("Passkey list copied to clipboard.", false);
+            }).catch(() => {});
+        };
+
+        window.downloadBulkResults = () => {
+            const text = document.getElementById('bulk-pwd-results').value;
+            if (!text) return;
+            const blob = new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `passkeys_${new Date().toISOString().slice(0,10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        };
+
+        window.currentManagingUid = null;
+        window.currentManagingKeys = [];
+
+        window.openKeyModal = (uid, keysStr) => {
+            window.currentManagingUid = uid;
+            window.currentManagingKeys = keysStr ? keysStr.split(',') : [];
+            document.getElementById('key-modal-uid').innerText = `TARGET UID: ${uid}`;
+            renderKeysList();
+            
+            const modal = document.getElementById('key-modal');
+            const content = document.getElementById('key-modal-content');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+        };
+
+        window.closeKeyModal = () => {
+            const modal = document.getElementById('key-modal');
+            const content = document.getElementById('key-modal-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.add('scale-95');
+            document.getElementById('new-key-input').value = '';
+        };
+
+        window.addKey = () => {
+            const input = document.getElementById('new-key-input');
+            const key = input.value.trim();
+            if (key.length < 10) return alert("Please enter a valid API key string.");
+            if (window.currentManagingKeys.includes(key)) return alert("Key already exists in list.");
+            
+            window.currentManagingKeys.push(key);
+            input.value = '';
+            renderKeysList();
+        };
+
+        window.removeKey = (index) => {
+            window.currentManagingKeys.splice(index, 1);
+            renderKeysList();
+        };
+
+        window.renderKeysList = () => {
+            const list = document.getElementById('keys-list');
+            if (window.currentManagingKeys.length === 0) {
+                list.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">No keys assigned.</p>';
+                return;
+            }
+            
+            let html = '';
+            window.currentManagingKeys.forEach((k, i) => {
+                const masked = k.length > 8 ? k.substring(0,4) + '••••' + k.substring(k.length-4) : k;
+                html += `
+                    <div class="flex items-center justify-between px-3 py-2 bg-[#090d12] border border-white/[0.08] rounded-md group hover:border-white/20 transition">
+                        <span class="text-xs font-mono text-slate-200">${masked}</span>
+                        <button onclick="removeKey(${i})" class="text-slate-500 hover:text-red-400 transition p-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            list.innerHTML = html;
+            lucide.createIcons();
+        };
+
+        window.saveKeys = async () => {
+            if (!window.currentManagingUid) return;
+            const btn = document.getElementById('save-keys-btn');
+            btn.innerHTML = 'Saving...';
+            btn.disabled = true;
+            
+            try {
+                await updateDoc(doc(db, "users", window.currentManagingUid), { 
+                    apiKeys: window.currentManagingKeys 
+                });
+                closeKeyModal();
+                loadUsers();
+            } catch(e) {
+                alert("Failed to save keys: " + e.message);
+            }
+            
+            btn.innerHTML = 'Save Keys';
+            btn.disabled = false;
+        };
+
+        window.globalModelsArray = [];
+
+        window.handleModelSelectChange = () => {
+            const select = document.getElementById('new-model-select');
+            const customInput = document.getElementById('new-model-input');
+            if (select.value === 'custom') {
+                customInput.classList.remove('hidden');
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+            }
+        };
+
+        window.addGlobalModel = () => {
+            const select = document.getElementById('new-model-select');
+            const customInput = document.getElementById('new-model-input');
+            let val = select.value === 'custom' ? customInput.value.trim() : select.value;
+            
+            if(val) {
+                window.globalModelsArray.push(val);
+                select.value = "";
+                customInput.value = "";
+                customInput.classList.add('hidden');
+                renderModelsList();
+            }
+        };
+
+        window.removeGlobalModel = (index) => {
+            window.globalModelsArray.splice(index, 1);
+            renderModelsList();
+        };
+
+        window.renderModelsList = () => {
+            const list = document.getElementById('models-list');
+            const modelsBadge = document.getElementById('models-count-badge');
+            if (modelsBadge) {
+                const count = window.globalModelsArray.length;
+                modelsBadge.textContent = `${count} ${count === 1 ? 'model' : 'models'}`;
+            }
+            if(window.globalModelsArray.length === 0) {
+                list.innerHTML = '<p class="text-xs text-red-400">No models configured.</p>';
+                return;
+            }
+            
+            let html = '';
+            window.globalModelsArray.forEach((m, i) => {
+                const isGemini = m.toLowerCase().includes('gemini');
+                const isGroq = m.toLowerCase().includes('llama') || m.toLowerCase().includes('qwen') || m.toLowerCase().includes('mixtral');
+                const badgeColor = isGemini ? 'bg-sky-500/10 text-sky-300 border-sky-500/25' : (isGroq ? 'bg-amber-500/10 text-amber-300 border-amber-500/25' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25');
+                
+                html += `
+                    <div class="inline-flex items-center gap-2 border ${badgeColor} px-2.5 py-1 rounded-md text-xs font-mono">
+                        <span class="opacity-50 text-[10px]">#${i+1}</span>
+                        <span>${m}</span>
+                        <button type="button" onclick="event.preventDefault(); removeGlobalModel(${i});" class="opacity-60 hover:opacity-100 hover:text-red-400 ml-0.5 transition">✕</button>
+                    </div>
+                `;
+            });
+            list.innerHTML = html;
+        };
+
+        window.saveGlobalConfig = async () => {
+            const apiEndpoint = document.getElementById('api-endpoint-input').value.trim();
+            const thinkerTokens = document.getElementById('thinker-tokens-input').value.trim();
+            const temperature = document.getElementById('temperature-input').value.trim();
+            const imageQuality = document.getElementById('image-quality-input').value.trim();
+            const thinkerPrompt = document.getElementById('thinker-prompt-input').value.trim();
+            
+            if (window.globalModelsArray.length === 0) return alert("At least one model must be enrolled into array.");
+            
+            const btn = document.getElementById('save-config-btn');
+            btn.innerHTML = 'Saving...';
+            btn.disabled = true;
+
+            try {
+                await setDoc(doc(db, "config", "global"), { 
+                    primaryModel: window.globalModelsArray,
+                    apiEndpoint: apiEndpoint || "https://api.groq.com/openai/v1/chat/completions",
+                    thinkerMaxTokens: thinkerTokens ? parseInt(thinkerTokens) : 5000,
+                    temperature: temperature ? parseFloat(temperature) : 0,
+                    imageQuality: imageQuality ? parseInt(imageQuality) : 40,
+                    thinkerPrompt: thinkerPrompt || "",
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+                alert("SUCCESS: Global configuration committed to Cloud Firestore!");
+            } catch(e) {
+                alert("Config error: " + e.message);
+            }
+
+            btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5"></i> Save Config';
+            btn.disabled = false;
+            lucide.createIcons();
+        };
+
+        window.loadGlobalConfig = async () => {
+            try {
+                const docSnap = await getDoc(doc(db, "config", "global"));
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    if (data.primaryModel) {
+                        window.globalModelsArray = Array.isArray(data.primaryModel) ? data.primaryModel : [data.primaryModel];
+                        renderModelsList();
+                    }
+                    if (data.apiEndpoint) document.getElementById('api-endpoint-input').value = data.apiEndpoint;
+                    if (data.thinkerMaxTokens !== undefined) document.getElementById('thinker-tokens-input').value = data.thinkerMaxTokens;
+                    if (data.temperature !== undefined) document.getElementById('temperature-input').value = data.temperature;
+                    if (data.imageQuality !== undefined) document.getElementById('image-quality-input').value = data.imageQuality;
+                    if (data.thinkerPrompt !== undefined) document.getElementById('thinker-prompt-input').value = data.thinkerPrompt;
+                }
+            } catch(e) {
+                console.error("Failed to load global config:", e);
+            }
+        };
+
+        window.logout = () => signOut(auth);
+
+        // ==================== MATRIX WATERFALL CANVAS ====================
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+        let matrixActive = true;
+
+        const chars = '0123456789ABCDEF<>[]{}*+=~_!#$@%&';
+        const fontSize = 13;
+        let columns = Math.floor(window.innerWidth / fontSize);
+        let drops = Array(columns).fill(1);
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            columns = Math.floor(canvas.width / fontSize);
+            const nextDrops = Array(columns).fill(1);
+            for (let i = 0; i < Math.min(drops.length, nextDrops.length); i++) {
+                nextDrops[i] = drops[i];
+            }
+            drops = nextDrops;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawMatrix() {
+            if (!matrixActive) return;
+            ctx.fillStyle = 'rgba(9, 13, 18, 0.08)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.72)';
+            ctx.font = `${fontSize}px "IBM Plex Mono", monospace`;
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 40);
+
+        window.toggleMatrixRain = () => {
+            matrixActive = !matrixActive;
+            document.getElementById('matrixBtn').textContent = matrixActive ? 'Matrix: On' : 'Matrix: Off';
+            if (!matrixActive) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        };
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>
